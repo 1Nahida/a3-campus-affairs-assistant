@@ -1,0 +1,31 @@
+# ---------------------------------------------------------------------------
+# 11 月实训统一依赖（Windows / Python 3.11 或 3.12）
+#
+# 安装：
+#   python -m venv .venv
+#   .venv\Scripts\activate
+#   pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+#
+# 说明：
+#   1. 这里只固定「大版本」，开班前请执行
+#        pip freeze > requirements-lock.txt
+#      把当天实际装上的版本锁死，避免一周后装到不兼容的新版本。
+#   2. 不引入 Chroma / LangChain 作为必装项：课堂主线用 numpy 自写向量检索，
+#      依赖少、装得快、断网也能跑。第 7 天迁移 LangChain 时再按需安装。
+# ---------------------------------------------------------------------------
+
+fastapi>=0.115,<1.0
+uvicorn>=0.30,<1.0
+pydantic>=2.7,<3.0
+openai>=1.40,<3.0
+python-dotenv>=1.0,<2.0
+gradio>=5.0,<7.0
+httpx>=0.27,<1.0
+numpy>=1.26,<3.0
+pandas>=2.0,<4.0
+pytest>=8.0,<10.0
+
+# ---- 第 7-9 天（LangChain 迁移）需要时再装，取消下面注释 ----
+# langchain>=1.0,<2.0
+# langchain-openai>=1.0,<2.0
+# langgraph>=1.0,<2.0
