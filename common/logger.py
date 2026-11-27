@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -22,9 +23,37 @@ LOG_FILENAME = "llm_calls.jsonl"
 
 _LOCK = threading.Lock()
 
+# 兜底脱敏：即使错误信息或工具入参里出现 Key / Bearer 头，也不能落盘。
+_SECRET_RE = re.compile(r"(sk-[A-Za-z0-9_\-]{6,}|Bearer\s+[A-Za-z0-9._\-]{6,})")
+_SENSITIVE_KEYS = frozenset(
+    {"api_key", "apikey", "authorization", "secret", "password", "token"}
+)
+
 
 class LLMLogError(RuntimeError):
     """日志写入失败。"""
+
+
+def _redact_text(value: str) -> str:
+    return _SECRET_RE.sub("[REDACTED]", value)
+
+
+def _redact(value: Any) -> Any:
+    """递归脱敏：敏感键整值替换，字符串里的 sk-xxx / Bearer 打码。"""
+    if isinstance(value, str):
+        return _redact_text(value)
+    if isinstance(value, dict):
+        redacted: dict[str, Any] = {}
+        for key, item in value.items():
+            if str(key).lower() in _SENSITIVE_KEYS:
+                redacted[key] = "[REDACTED]"
+            else:
+                redacted[key] = _redact(item)
+        return redacted
+    if isinstance(value, (list, tuple)):
+        return [_redact(item) for item in value]
+    return value
+
 
 
 def messages_digest(messages: Sequence[dict[str, Any]]) -> str:
@@ -58,46 +87,13 @@ def _resolve_log_path(log_dir: str | Path | None, log_path: str | Path | None) -
     return Path(log_dir) / LOG_FILENAME
 
 
-def append_llm_call_log(
-    *,
-    provider: str,
-    model: str,
-    messages: Sequence[dict[str, Any]],
-    latency_ms: int,
-    tool_calls: int | None = None,
-    usage: Any = None,
-    ok: bool = True,
-    error: str | None = None,
-    log_dir: str | Path | None = None,
-    log_path: str | Path | None = None,
-) -> dict[str, Any]:
-    """追加一条调用记录，返回实际写入的字典（便于测试断言）。
-
-    参数：
-        provider/model   : 服务商与模型名，来自配置。
-        messages         : 发给模型的原始消息列表，仅用于算摘要与条数。
-        latency_ms       : 本次请求耗时（毫秒），成功与失败都传。
-        tool_calls       : 工具调用数量；本轮不做工具循环，没有就是 0 或 None。
-        usage            : SDK 返回的 usage 对象；失败时为 None。
-        ok / error       : 请求是否成功、失败时的错误摘要。
-        log_dir/log_path : 日志目录（默认项目 logs/）或完整文件路径。
-
-    失败时抛 LLMLogError，不吞异常。
-    """
+def _append_record(
+    record: dict[str, Any],
+    log_dir: str | Path | None,
+    log_path: str | Path | None,
+) -> None:
+    """把一条记录整行追加到 JSONL；失败抛 LLMLogError。"""
     path = _resolve_log_path(log_dir, log_path)
-    record = {
-        "time": _now_iso(),
-        "provider": provider,
-        "model": model,
-        "messages_digest": messages_digest(messages),
-        "n_messages": len(messages),
-        "tool_calls": tool_calls,
-        "tokens": _tokens_dict(usage),
-        "latency_ms": int(latency_ms),
-        "ok": bool(ok),
-        "error": error,
-    }
-
     line = json.dumps(record, ensure_ascii=False) + "\n"
     try:
         with _LOCK:
@@ -108,4 +104,81 @@ def append_llm_call_log(
     except OSError as exc:  # noqa: PERF203 - 只在异常分支处理
         raise LLMLogError(f"写入调用日志失败：{path}：{exc}") from exc
 
+
+def append_llm_call_log(
+    *,
+    provider: str,
+    model: str,
+    messages: Sequence[dict[str, Any]],
+    latency_ms: int,
+    tool_calls: Sequence[dict[str, Any]] | None = None,
+    usage: Any = None,
+    ok: bool = True,
+    error: str | None = None,
+    log_dir: str | Path | None = None,
+    log_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """追加一条调用记录，返回实际写入的字典（便于测试断言）。
+
+    参数：
+        provider/model   : 服务商与模型名，来自配置。
+        messages         : 发给模型的原始消息列表，仅用于算摘要与条数；
+                           正文不落盘，避免把学生信息或 Key 写进日志。
+        latency_ms       : 本次请求耗时（毫秒），成功与失败都传。
+        tool_calls       : 模型请求的真实工具调用列表，每项含
+                           id / name / arguments；没有就是空列表。
+        usage            : SDK 返回的 usage 对象；失败时为 None。
+        ok / error       : 请求是否成功、失败时的错误摘要（自动脱敏）。
+        log_dir/log_path : 日志目录（默认项目 logs/）或完整文件路径。
+
+    失败时抛 LLMLogError，不吞异常。
+    """
+    calls = _redact(list(tool_calls)) if tool_calls else []
+    record = {
+        "type": "llm_call",
+        "time": _now_iso(),
+        "provider": provider,
+        "model": model,
+        "messages_digest": messages_digest(messages),
+        "n_messages": len(messages),
+        # 验收要求能直接看到真实的 {"tool_calls": [...]}；
+        # 数量单独放 tool_call_count，避免下游把数组当计数用。
+        "tool_calls": calls,
+        "tool_call_count": len(calls),
+        "tokens": _tokens_dict(usage),
+        "latency_ms": int(latency_ms),
+        "ok": bool(ok),
+        "error": _redact_text(error) if error else None,
+    }
+    _append_record(record, log_dir, log_path)
+    return record
+
+
+def append_tool_call_log(
+    *,
+    tool_name: str,
+    tool_args: dict[str, Any] | None,
+    latency_ms: int,
+    ok: bool = True,
+    result_summary: str | None = None,
+    error: str | None = None,
+    log_dir: str | Path | None = None,
+    log_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """追加一条工具调用记录（tool_name + tool_args + 结果摘要）。
+
+    与模型调用写同一个 JSONL，用 `type` 字段区分；
+    入参与结果摘要会做脱敏处理，避免 Key / 敏感字段落盘。
+    """
+    record = {
+        "type": "tool_call",
+        "time": _now_iso(),
+        "tool_name": tool_name,
+        "tool_args": _redact(tool_args or {}),
+        "latency_ms": int(latency_ms),
+        "ok": bool(ok),
+        "result_summary": _redact_text(result_summary) if result_summary else None,
+        "error": _redact_text(error) if error else None,
+    }
+    _append_record(record, log_dir, log_path)
     return record

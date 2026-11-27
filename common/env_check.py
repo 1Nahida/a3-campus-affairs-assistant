@@ -35,6 +35,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from common.config import ConfigError, load_config  # noqa: E402
+from common.service_check import probe_llm_service  # noqa: E402
 
 OK = "OK"
 INFO = "INFO"
@@ -50,11 +51,12 @@ GROUPS: dict[str, str] = {
     "E": "安全",
     "F": "地址格式",
     "G": "端口",
+    "H": "模型服务",
 }
 
 MIN_PYTHON = (3, 10)
 
-CORE_DEPS = ("python-dotenv", "openai")
+CORE_DEPS = ("python-dotenv", "python-frontmatter", "openai")
 UI_DEPS = ("gradio", "fastapi", "uvicorn", "pydantic", "httpx")
 EXTRA_DEPS = ("pandas", "numpy", "pytest", "PyYAML")
 
@@ -322,6 +324,21 @@ def check_port(cfg) -> CheckResult:  # noqa: ANN001
 
 
 # --------------------------------------------------------------------------
+# H 模型服务
+# --------------------------------------------------------------------------
+def check_llm_service(cfg) -> CheckResult:  # noqa: ANN001
+    """H1：本地 Ollama 是否启动、目标模型是否已拉取。
+
+    云端服务不做网络探测（避免把 Key 带进自检请求），交给真实调用暴露。
+    """
+    provider = cfg.llm.provider
+    ready, message = probe_llm_service(provider, cfg.llm.api_base, cfg.llm.model)
+    if provider != "ollama":
+        return CheckResult("H1", "模型服务", INFO, message)
+    return CheckResult("H1", "模型服务", OK if ready else ERROR, message)
+
+
+# --------------------------------------------------------------------------
 # 汇总输出
 # --------------------------------------------------------------------------
 def run_checks(skip_port: bool = False) -> tuple[list[CheckResult], dict[str, int]]:
@@ -354,6 +371,7 @@ def run_checks(skip_port: bool = False) -> tuple[list[CheckResult], dict[str, in
         results.append(CheckResult("F1", "LLM 地址格式", SKIP, "配置未加载，跳过"))
         results.append(CheckResult("F2", "Mock 地址格式", SKIP, "配置未加载，跳过"))
         results.append(CheckResult("G1", "端口可绑定", SKIP, "配置未加载，跳过"))
+        results.append(CheckResult("H1", "模型服务", SKIP, "配置未加载，跳过"))
     else:
         results.append(check_llm_base_url(cfg))
         results.append(check_mock_base_url(cfg))
@@ -361,6 +379,7 @@ def run_checks(skip_port: bool = False) -> tuple[list[CheckResult], dict[str, in
             results.append(CheckResult("G1", "端口可绑定", SKIP, "已通过 --skip-port 跳过"))
         else:
             results.append(check_port(cfg))
+        results.append(check_llm_service(cfg))
 
     return results, _count(results)
 

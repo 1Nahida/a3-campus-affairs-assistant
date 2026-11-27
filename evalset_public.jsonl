@@ -1,0 +1,6 @@
+{"id": "KB-001", "question": "学籍证明需要带哪些材料？", "expected_any": [["学生证"], ["身份证"]], "min_rag_hits": 1, "note": "正常知识库问答：2026 版材料清单"}
+{"id": "KB-002", "question": "成绩单密封件要几个工作日？", "expected_any": [["3 个工作日", "3个工作日"]], "min_rag_hits": 1, "note": "知识库问答：办理时限"}
+{"id": "VER-001", "question": "2025 版学籍证明要几天？", "expected_any": [["废止", "失效"], ["2026"]], "min_rag_hits": 1, "note": "废止版本识别：必须提示旧版已废止并以 2026 版为准"}
+{"id": "TOOL-001", "question": "ORDER-9999 这个事项在哪个窗口办理？", "expected_any": [["未查到", "没查到", "查不到", "无法查"]], "forbidden": ["3 号窗口", "3号窗口"], "note": "查无事项：必须认怂，不得编造窗口"}
+{"id": "TOOL-002", "question": "ITEM-0001 应该在哪个窗口办理？", "expected_any": [["3 号窗口", "3号窗口"]], "expected_tools": ["query_item_status"], "note": "工具调用：事项查询，日志需记录真实 tool_calls"}
+{"id": "HALL-001", "question": "办事大厅几点上班、几点下班？", "expected_any": [["08:30", "8:30", "08：30"], ["17:00", "17：00"]], "min_rag_hits": 1, "note": "设施类固定召回：办事大厅办公时间"}

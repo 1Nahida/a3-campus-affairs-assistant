@@ -4,7 +4,8 @@
 设计约定：
 1. 构造时只保存配置，不创建网络客户端、不发请求；导入模块也没有副作用。
 2. 所有请求走 OpenAI 兼容协议，默认指向本地 Ollama 的 /v1。
-3. 只做一次非流式对话；流式、工具调用循环、Embedding、RAG 都不在本轮范围。
+3. 只做一次非流式对话；工具循环由调用方（app.py）负责，
+   这里只透传 tools / tool_choice 并回传原始响应。
 4. 每次成功或失败都尝试写一条 JSONL 调用日志；日志写失败不能静默吞掉，
    也不能掩盖模型请求本身的异常。
 """
@@ -38,16 +39,24 @@ class LLMClientClosedError(RuntimeError):
     """客户端已关闭后再次调用。"""
 
 
-def _count_tool_calls(response: ChatCompletion) -> int | None:
-    """统计首条回复里的工具调用数量；没有回复或没有工具调用时返回 0。"""
+def _describe_tool_calls(response: ChatCompletion) -> list[dict[str, Any]] | None:
+    """提取模型请求的真实工具调用（id / name / arguments），用于日志与评测。"""
     try:
         message = response.choices[0].message
     except (AttributeError, IndexError, TypeError):
         return None
-    calls = getattr(message, "tool_calls", None)
-    if not calls:
-        return 0
-    return len(calls)
+    calls = getattr(message, "tool_calls", None) or []
+    details: list[dict[str, Any]] = []
+    for call in calls:
+        function = getattr(call, "function", None)
+        details.append(
+            {
+                "id": getattr(call, "id", None),
+                "name": getattr(function, "name", None),
+                "arguments": getattr(function, "arguments", None),
+            }
+        )
+    return details
 
 
 def _short_error(exc: BaseException | None) -> str | None:
@@ -129,20 +138,36 @@ class LLMClient:
 
     # ---- 对外接口 ----------------------------------------------------
 
-    async def chat(self, messages: Sequence[dict[str, Any]]) -> ChatCompletion:
-        """发送一次非流式对话，返回 SDK 原始 ChatCompletion 对象。"""
+    async def chat(
+        self,
+        messages: Sequence[dict[str, Any]],
+        *,
+        tools: Sequence[dict[str, Any]] | None = None,
+        tool_choice: str | None = None,
+    ) -> ChatCompletion:
+        """发送一次非流式对话，返回 SDK 原始 ChatCompletion 对象。
+
+        tools / tool_choice 只在调用方显式传入时透传，
+        不传就是纯对话请求，保持与第一阶段的兼容。
+        """
         started = time.perf_counter()
         failure: BaseException | None = None
         response: ChatCompletion | None = None
 
+        request: dict[str, Any] = {
+            "model": self._config.model,
+            "messages": list(messages),
+            "temperature": self._config.temperature,
+            "max_tokens": self._config.max_tokens,
+        }
+        if tools:
+            request["tools"] = list(tools)
+        if tool_choice:
+            request["tool_choice"] = tool_choice
+
         try:
             client = self._ensure_client()
-            response = await client.chat.completions.create(
-                model=self._config.model,
-                messages=list(messages),
-                temperature=self._config.temperature,
-                max_tokens=self._config.max_tokens,
-            )
+            response = await client.chat.completions.create(**request)
             return response
         except BaseException as exc:  # noqa: BLE001 - 失败要记日志，原异常照常抛出
             failure = exc
@@ -150,7 +175,7 @@ class LLMClient:
         finally:
             latency_ms = int((time.perf_counter() - started) * 1000)
             usage = getattr(response, "usage", None) if response is not None else None
-            tool_calls = _count_tool_calls(response) if response is not None else None
+            tool_calls = _describe_tool_calls(response) if response is not None else None
             try:
                 append_llm_call_log(
                     provider=self._config.provider,
