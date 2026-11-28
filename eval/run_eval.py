@@ -73,7 +73,7 @@ def case_item_0001() -> None:
     assert result["ok"] is True, result
     assert result["status"] == "active", result
     assert "3 号窗口" in result["location"], result
-    assert "3 个工作日" in result["processing_time"], result
+    assert "3个工作日" in result["processing_time"], result
 
 
 def case_order_9999() -> None:
@@ -97,13 +97,37 @@ def case_unknown_status_item() -> None:
     assert "无法确认" in result["message"], result
 
 
+def case_check_material_list() -> None:
+    intl = _call_tool(
+        "check_material_list", '{"item_id":"ITEM-0001","student_type":"留学生"}'
+    )
+    assert intl["ok"] is True and intl["total"] == 4, intl
+    names = [m["name"] for m in intl["materials"]]
+    assert "护照复印件" in names and "在读证明英文版" in names, names
+
+    alias = _call_tool(
+        "check_material_list", '{"item_id":"ITEM-0001","student_type":"international"}'
+    )
+    assert alias["student_type"] == "留学生", alias
+
+    none = _call_tool(
+        "check_material_list", '{"item_id":"ITEM-0022","student_type":"本科"}'
+    )
+    assert none["ok"] is False and none["status"] == "no_material", none
+
+    bad = _call_tool(
+        "check_material_list", '{"item_id":"ITEM-0001","student_type":"博士生"}'
+    )
+    assert bad["status"] == "invalid", bad
+
+
 def case_office_lookup() -> None:
     by_window = _call_tool("get_office_time", '{"location_name":"3号窗口"}')
     assert by_window["ok"] is True and by_window["office"] == "教务处", by_window
-    assert "08:30-17:00" in by_window["hours"], by_window
+    assert "13:30-17:00" in by_window["hours"], by_window
 
-    by_alias = _call_tool("get_office_time", '{"location_name":"宿管中心"}')
-    assert by_alias["office"] == "学生工作部", by_alias
+    by_alias = _call_tool("get_office_time", '{"location_name":"资助中心"}')
+    assert by_alias["office"] == "学生资助管理中心", by_alias
 
     missing = _call_tool("get_office_time", '{"location_name":"火星办公室"}')
     assert missing["ok"] is False and missing["status"] == "not_found", missing
@@ -288,6 +312,7 @@ CASES: list[tuple[str, Callable[[], None]]] = [
     ("工具：ORDER-9999 返回未查到且不顶替", case_order_9999),
     ("工具：ITEM-0016 识别为已废止并提示 2026 版", case_deprecated_item),
     ("工具：ITEM-0022 状态缺失不默认在用", case_unknown_status_item),
+    ("工具：材料清单按学生类型区分且不顶替", case_check_material_list),
     ("工具：办公时间按部门 / 窗口 / 别名查询", case_office_lookup),
     ("工具：预审去重、空材料与废止拒收", case_submit_pre_review),
     ("工具：未知工具与非法 JSON 返回结构化错误", case_tool_errors),

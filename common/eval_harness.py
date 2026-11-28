@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import importlib
+import inspect
 import json
 import re
 import sys
@@ -158,10 +160,58 @@ def judge(case: EvalCase, result: AnswerResult) -> list[str]:
     return failures
 
 
-async def _run_case(case: EvalCase) -> CaseOutcome:
-    outcome = CaseOutcome(case=case)
+def _load_answerer(module_name: str, func_name: str):
+    """按 --module/--func 取回答函数。
+
+    默认（app.answer）直接用已导入的对象，避免重复导入；
+    其它模块走 importlib，方便老师用 `--module app --func answer` 的写法，
+    或临时指向自己的实现。
+    """
+    if module_name == "app" and func_name == "answer":
+        return answer
     try:
-        result = await answer(case.question)
+        module = importlib.import_module(module_name)
+    except ModuleNotFoundError as exc:
+        raise ValueError(f"找不到模块 {module_name}：{exc}") from exc
+    func = getattr(module, func_name, None)
+    if func is None:
+        raise ValueError(f"模块 {module_name} 里没有函数 {func_name}")
+    if not callable(func):
+        raise ValueError(f"{module_name}.{func_name} 不是可调用对象")
+    return func
+
+
+def _as_result(raw: Any) -> AnswerResult:
+    """把回答函数的返回值统一成 AnswerResult。
+
+    约定：返回 AnswerResult 最好；返回字符串也接受，缺的字段按空值处理。
+    """
+    if isinstance(raw, AnswerResult):
+        return raw
+    if isinstance(raw, str):
+        return AnswerResult(answer=raw)
+    text = getattr(raw, "answer", None)
+    if isinstance(text, str):
+        return AnswerResult(
+            answer=text,
+            rounds=getattr(raw, "rounds", 0) or 0,
+            tools_used=list(getattr(raw, "tools_used", ()) or ()),
+            hits=list(getattr(raw, "hits", ()) or ()),
+            latency_ms=getattr(raw, "latency_ms", 0) or 0,
+        )
+    raise TypeError(
+        f"{type(raw).__name__} 不能作为回答结果：需要字符串或带 answer 属性的对象"
+    )
+
+
+async def _run_case(case: EvalCase, answerer=None) -> CaseOutcome:
+    outcome = CaseOutcome(case=case)
+    answerer = answerer or answer
+    try:
+        raw = answerer(case.question)
+        if inspect.isawaitable(raw):
+            raw = await raw
+        result = _as_result(raw)
     except (ConfigError, LLMConfigError, LLMLogError) as exc:
         outcome.error = f"{type(exc).__name__}: {exc}"
         outcome.failures.append("调用失败：" + outcome.error)
@@ -171,10 +221,10 @@ async def _run_case(case: EvalCase) -> CaseOutcome:
         outcome.failures.append("调用失败：" + outcome.error)
         return outcome
 
-    outcome.rounds = result.rounds
-    outcome.tools_used = tuple(result.tools_used)
-    outcome.rag_hits = len(result.hits)
-    outcome.latency_ms = result.latency_ms
+    outcome.rounds = getattr(result, "rounds", 0) or 0
+    outcome.tools_used = tuple(getattr(result, "tools_used", ()) or ())
+    outcome.rag_hits = len(getattr(result, "hits", ()) or ())
+    outcome.latency_ms = getattr(result, "latency_ms", 0) or 0
     outcome.failures = judge(case, result)
     outcome.passed = not outcome.failures
     return outcome
@@ -203,7 +253,23 @@ def main(argv: Sequence[str] | None = None) -> int:
         help=f"JSONL 评测集路径，默认 {DEFAULT_EVALSET.name}",
     )
     parser.add_argument("--json", action="store_true", help="以 JSON 输出结果")
+    parser.add_argument(
+        "--module",
+        default="app",
+        help="提供回答函数的模块名，默认 app",
+    )
+    parser.add_argument(
+        "--func",
+        default="answer",
+        help="回答函数名，默认 answer",
+    )
     args = parser.parse_args(argv)
+
+    try:
+        answerer = _load_answerer(args.module, args.func)
+    except ValueError as exc:
+        print(f"[回答函数错误] {exc}", file=sys.stderr)
+        return 2
 
     try:
         cases = load_cases(args.evalset)
@@ -215,7 +281,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     for index, case in enumerate(cases, start=1):
         if not args.json:
             print(f"[{index}/{len(cases)}] 运行 {case.case_id}：{case.question}", flush=True)
-        outcome = asyncio.run(_run_case(case))
+        outcome = asyncio.run(_run_case(case, answerer))
         outcomes.append(outcome)
         if not args.json:
             _print_outcome(outcome)

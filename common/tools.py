@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from common.logger import append_tool_call_log
+from common import datastore
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 # 测试时可直接改写该变量把日志指到临时目录。
@@ -31,123 +32,8 @@ LOG_DIR = BASE_DIR / "logs"
 _SUMMARY_LIMIT = 300
 _COUNTER = itertools.count(1)
 
-# 大厅统一办公时间（与 07_办事大厅窗口分布.md 保持一致）
-_HALL_HOURS = "周一至周五 08:30-17:00，中午不休息；周末与法定节假日仅 1 号窗口值班"
 
-_ITEMS: dict[str, dict[str, str]] = {
-    "ITEM-0001": {
-        "item_id": "ITEM-0001",
-        "item_name": "学籍证明",
-        "office": "教务处",
-        "location": "一站式服务大厅 3 号窗口",
-        "processing_time": "3 个工作日",
-        "version": "2026版",
-        "status": "active",
-        "note": "必须本人到场，核验学生证与身份证原件；留学生另需护照复印件与在读证明英文版。",
-    },
-    "ITEM-0008": {
-        "item_id": "ITEM-0008",
-        "item_name": "在读证明（英文）",
-        "office": "国际交流处",
-        "location": "一站式服务大厅 10 号窗口",
-        "processing_time": "3 个工作日",
-        "version": "2026版",
-        "status": "active",
-        "note": "需线上预约；与学籍证明不是同一事项。",
-    },
-    "ITEM-0016": {
-        "item_id": "ITEM-0016",
-        "item_name": "学籍证明（2025 版）",
-        "office": "教务处",
-        "location": "一站式服务大厅 3 号窗口",
-        "processing_time": "5 个工作日",
-        "version": "2025版",
-        "status": "deprecated",
-        "note": "可委托代办、仅交学生证复印件、5 个工作日等条款自 2026-09-01 起废止。",
-    },
-    "ITEM-0017": {
-        "item_id": "ITEM-0017",
-        "item_name": "成绩单（2025 版，可代办）",
-        "office": "教务处",
-        "location": "一站式服务大厅 3 号窗口",
-        "processing_time": "5 个工作日",
-        "version": "2025版",
-        "status": "deprecated",
-        "note": "代办与复印件受理条款已废止，现行要求见 2026 版成绩单指南。",
-    },
-    "ITEM-0021": {
-        "item_id": "ITEM-0021",
-        "item_name": "成绩单密封件",
-        "office": "教务处",
-        "location": "一站式服务大厅 3 号窗口",
-        "processing_time": "3 个工作日",
-        "version": "2026版",
-        "status": "active",
-        "note": "密封件必须窗口办理，自助打印机无法出具。",
-    },
-    "ITEM-0022": {
-        "item_id": "ITEM-0022",
-        "item_name": "未知事项（档案记录不完整）",
-        "office": "",
-        "location": "",
-        "processing_time": "",
-        "version": "",
-        "status": "",
-        "note": "数据源中版本与状态字段缺失，不能视为在用事项。",
-    },
-}
 
-_OFFICES: dict[str, dict[str, str]] = {
-    "教务处": {
-        "office": "教务处",
-        "window": "3",
-        "location": "一站式服务大厅 3 号窗口（2 号为政策咨询与材料预审）",
-        "hours": _HALL_HOURS,
-        "appointment": "需线上预约：公众号可约未来 3 个工作日",
-    },
-    "研究生院": {
-        "office": "研究生院",
-        "window": "4",
-        "location": "一站式服务大厅 4 号窗口",
-        "hours": _HALL_HOURS,
-        "appointment": "需线上预约",
-    },
-    "学生工作部": {
-        "office": "学生工作部",
-        "window": "6",
-        "location": "一站式服务大厅 6 号窗口（宿管中心业务同窗）",
-        "hours": _HALL_HOURS,
-        "appointment": "无需预约",
-    },
-    "财务处": {
-        "office": "财务处",
-        "window": "8",
-        "location": "一站式服务大厅 8 号窗口",
-        "hours": _HALL_HOURS,
-        "appointment": "需线上预约",
-    },
-    "学生资助管理中心": {
-        "office": "学生资助管理中心",
-        "window": "9",
-        "location": "一站式服务大厅 9 号窗口",
-        "hours": _HALL_HOURS,
-        "appointment": "无需预约",
-    },
-    "国际交流处": {
-        "office": "国际交流处",
-        "window": "10",
-        "location": "一站式服务大厅 10 号窗口",
-        "hours": _HALL_HOURS,
-        "appointment": "需线上预约",
-    },
-    "校医院": {
-        "office": "校医院",
-        "window": "13",
-        "location": "一站式服务大厅 13 号窗口（医保报销、体检咨询）",
-        "hours": _HALL_HOURS,
-        "appointment": "无需预约，门诊时间以校医院公告为准",
-    },
-}
 
 _OFFICE_ALIASES: dict[str, str] = {
     "资助中心": "学生资助管理中心",
@@ -169,8 +55,18 @@ _PRE_REVIEWS: dict[tuple[str, str], str] = {}
 _TOOL_FUNCS: dict[str, Callable[..., dict[str, Any]]] = {}
 _REQUIRED_ARGS: dict[str, tuple[str, ...]] = {
     "query_item_status": ("item_id",),
+    "check_material_list": ("item_id", "student_type"),
     "get_office_time": ("location_name",),
     "submit_pre_review": ("item_id", "materials"),
+}
+
+# 材料清单按学生类型区分，只认这三种；英文 international 在使用前归一为「留学生」。
+_STUDENT_TYPES: tuple[str, ...] = ("本科", "研究生", "留学生")
+_STUDENT_TYPE_ALIASES: dict[str, str] = {
+    "international": "留学生",
+    "留学生": "留学生",
+    "本科生": "本科",
+    "研究生": "研究生",
 }
 
 TOOLS_SCHEMA: list[dict[str, Any]] = [
@@ -191,6 +87,32 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                     }
                 },
                 "required": ["item_id"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "check_material_list",
+            "description": (
+                "按事项编号和学生类型查询材料清单，返回每项材料是否需要原件与备注。"
+                "学生类型只接受「本科」「研究生」「留学生」。"
+                "查不到该类型的清单时返回 no_material，不要用其他类型的清单顶替。"
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "item_id": {
+                        "type": "string",
+                        "description": "事项编号，例如 ITEM-0001",
+                    },
+                    "student_type": {
+                        "type": "string",
+                        "description": "学生类型：本科 / 研究生 / 留学生",
+                    },
+                },
+                "required": ["item_id", "student_type"],
                 "additionalProperties": False,
             },
         },
@@ -292,7 +214,7 @@ def query_item_status(item_id: str) -> dict[str, Any]:
     normalized = _normalize_item_id(item_id)
 
     def run() -> dict[str, Any]:
-        item = _ITEMS.get(normalized)
+        item = datastore.get_item(normalized)
         if item is None:
             return {
                 "ok": False,
@@ -329,29 +251,142 @@ def query_item_status(item_id: str) -> dict[str, Any]:
     return _call("query_item_status", {"item_id": item_id}, run)
 
 
+def _normalize_student_type(value: str) -> str:
+    key = re.sub(r"\s+", "", (value or "").strip())
+    if key in _STUDENT_TYPE_ALIASES:
+        return _STUDENT_TYPE_ALIASES[key]
+    for name in _STUDENT_TYPES:
+        if key and (name in key or key in name):
+            return name
+    return key
+
+
+def _material_line(index: int, material: dict[str, Any]) -> str:
+    flag = material.get("original_required")
+    if flag is True:
+        label = "需原件"
+    elif flag is False:
+        label = "可复印件"
+    else:
+        label = "需现场核验"
+    note = (material.get("note") or "").strip()
+    return f"{index}. {material.get('name', '')}（{label}）" + (f"，{note}" if note else "")
+
+
+def check_material_list(item_id: str, student_type: str) -> dict[str, Any]:
+    """按事项与学生类型查询材料清单；查不到该类型就返回 no_material，不顶替。"""
+    normalized = _normalize_item_id(item_id)
+    stype = _normalize_student_type(student_type)
+
+    def run() -> dict[str, Any]:
+        item = datastore.get_item(normalized)
+        if item is None:
+            return {
+                "ok": False,
+                "status": "not_found",
+                "item_id": normalized,
+                "message": (
+                    f"未查到事项编号 {normalized or '（空）'} 的记录，"
+                    "无法给出材料清单。请核对编号，或到办事大厅 1 号窗口咨询。"
+                ),
+            }
+
+        if stype not in _STUDENT_TYPES:
+            return {
+                "ok": False,
+                "status": "invalid",
+                "item_id": normalized,
+                "student_type": stype,
+                "message": (
+                    f"学生类型「{student_type or '（空）'}」无法识别，"
+                    "只能是本科、研究生或留学生。"
+                ),
+            }
+
+        materials = datastore.get_materials(normalized, stype)
+        if not materials:
+            available = datastore.student_types_for(normalized)
+            hint = (
+                f"该事项已登记的类型：{'、'.join(available)}。"
+                if available
+                else "该事项暂无材料清单记录。"
+            )
+            return {
+                "ok": False,
+                "status": "no_material",
+                "item_id": normalized,
+                "item_name": item["item_name"],
+                "student_type": stype,
+                "message": (
+                    f"未查到 {normalized} 面向「{stype}」的材料清单。{hint}"
+                    "不要用其他类型的清单替代，建议向窗口核实。"
+                ),
+            }
+
+        rows = [
+            {
+                "name": material.get("name", ""),
+                "original_required": material.get("original_required"),
+                "note": (material.get("note") or "").strip(),
+            }
+            for material in materials
+        ]
+        lines = "；".join(
+            _material_line(index, material) for index, material in enumerate(rows, 1)
+        )
+
+        result: dict[str, Any] = {
+            "ok": True,
+            "item_id": normalized,
+            "item_name": item["item_name"],
+            "student_type": stype,
+            "materials": rows,
+            "total": len(rows),
+            "message": (
+                f"{normalized} {item['item_name']} 面向「{stype}」的材料清单共 {len(rows)} 项："
+                f"{lines}。"
+            ),
+        }
+        if item["status"] == "deprecated":
+            result["status"] = "deprecated"
+            result["message"] += (
+                f"注意：该事项为 {item['version']} 的已废止流程，以上清单仅供参考，"
+                "请以 2026 版指南为准。"
+            )
+        elif not item["status"]:
+            result["status"] = "unknown"
+            result["message"] += "注意：该事项版本与状态字段缺失，清单可能不完整，请向窗口核实。"
+        return result
+
+    return _call(
+        "check_material_list",
+        {"item_id": item_id, "student_type": student_type},
+        run,
+    )
+
+
 def _match_office(location_name: str) -> tuple[str | None, list[str]]:
     """把部门名/窗口名解析成标准部门，返回（部门或 None，近似建议）。"""
     key = re.sub(r"\s+", "", (location_name or "").strip())
 
     window_match = _WINDOW_RE.search(key)
     if window_match:
-        window = window_match.group(1)
-        for office, info in _OFFICES.items():
-            if info["window"] == window:
-                return office, []
+        matched = datastore.find_office_by_window(window_match.group(1))
+        if matched:
+            return matched, []
 
-    if key in _OFFICES:
+    if key in datastore.get_offices():
         return key, []
 
     for alias, office in _OFFICE_ALIASES.items():
         if alias in key:
             return office, []
 
-    for office in _OFFICES:
+    for office in datastore.get_offices():
         if key and (key in office or office in key):
             return office, []
 
-    suggestions = difflib.get_close_matches(key, list(_OFFICES), n=3, cutoff=0.3)
+    suggestions = difflib.get_close_matches(key, list(datastore.get_offices()), n=3, cutoff=0.3)
     return None, suggestions
 
 
@@ -370,7 +405,7 @@ def get_office_time(location_name: str) -> dict[str, Any]:
                     "请确认部门或窗口名称，可参考大厅窗口分布。"
                 ),
             }
-        info = dict(_OFFICES[office])
+        info = dict(datastore.get_offices()[office])
         info["ok"] = True
         info["message"] = (
             f"{office}：{info['location']}；办公时间 {info['hours']}；"
@@ -390,7 +425,7 @@ def submit_pre_review(item_id: str, materials: str) -> dict[str, Any]:
     normalized = _normalize_item_id(item_id)
 
     def run() -> dict[str, Any]:
-        item = _ITEMS.get(normalized)
+        item = datastore.get_item(normalized)
         if item is None:
             return {
                 "ok": False,
@@ -464,6 +499,7 @@ def submit_pre_review(item_id: str, materials: str) -> dict[str, Any]:
 _TOOL_FUNCS.update(
     {
         "query_item_status": query_item_status,
+        "check_material_list": check_material_list,
         "get_office_time": get_office_time,
         "submit_pre_review": submit_pre_review,
     }
