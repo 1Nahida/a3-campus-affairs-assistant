@@ -1,0 +1,218 @@
+[
+  {
+    "item_id": "ITEM-0001",
+    "name": "学籍证明（在读证明）",
+    "dept": "教务处",
+    "location": "一站式服务大厅 3 号窗口",
+    "duration_days": 3,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0002",
+    "name": "成绩单打印",
+    "dept": "教务处",
+    "location": "一站式服务大厅 3 号窗口 / 自助打印区",
+    "duration_days": 1,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0003",
+    "name": "学生报销",
+    "dept": "财务处",
+    "location": "一站式服务大厅 8 号窗口",
+    "duration_days": 15,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0004",
+    "name": "宿舍调整",
+    "dept": "学生工作部",
+    "location": "一站式服务大厅 6 号窗口",
+    "duration_days": 10,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0005",
+    "name": "国家助学金申请",
+    "dept": "学生资助管理中心",
+    "location": "一站式服务大厅 9 号窗口",
+    "duration_days": 20,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0006",
+    "name": "校级奖学金申请",
+    "dept": "学生资助管理中心",
+    "location": "一站式服务大厅 9 号窗口",
+    "duration_days": 20,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0007",
+    "name": "校园卡补办",
+    "dept": "信息中心",
+    "location": "一站式服务大厅 5 号窗口",
+    "duration_days": 1,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0008",
+    "name": "在读证明（英文）",
+    "dept": "国际交流处",
+    "location": "一站式服务大厅 10 号窗口",
+    "duration_days": 3,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0009",
+    "name": "火车票优惠卡充磁",
+    "dept": "学生工作部",
+    "location": "一站式服务大厅 6 号窗口",
+    "duration_days": 1,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0010",
+    "name": "毕业证明",
+    "dept": "教务处",
+    "location": "一站式服务大厅 3 号窗口",
+    "duration_days": 5,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0011",
+    "name": "学位证明",
+    "dept": "研究生院",
+    "location": "一站式服务大厅 4 号窗口",
+    "duration_days": 5,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0012",
+    "name": "档案借阅",
+    "dept": "档案馆",
+    "location": "一站式服务大厅 12 号窗口",
+    "duration_days": 2,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0013",
+    "name": "户口借用",
+    "dept": "保卫处",
+    "location": "一站式服务大厅 11 号窗口",
+    "duration_days": 1,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0014",
+    "name": "教室借用",
+    "dept": "教务处",
+    "location": "一站式服务大厅 3 号窗口",
+    "duration_days": 3,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0015",
+    "name": "图书借阅证补办",
+    "dept": "图书馆",
+    "location": "一站式服务大厅 7 号窗口",
+    "duration_days": 1,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0016",
+    "name": "学籍证明（旧版流程）",
+    "dept": "教务处",
+    "location": "一站式服务大厅 3 号窗口",
+    "duration_days": 5,
+    "version": "2025版",
+    "status": "已废止"
+  },
+  {
+    "item_id": "ITEM-0017",
+    "name": "成绩单打印（旧版流程）",
+    "dept": "教务处",
+    "location": "一站式服务大厅 3 号窗口",
+    "duration_days": 3,
+    "version": "2025版",
+    "status": "已废止"
+  },
+  {
+    "item_id": "ITEM-0018",
+    "name": "学生证补办",
+    "dept": "学生工作部",
+    "location": "一站式服务大厅 6 号窗口",
+    "duration_days": 5,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0019",
+    "name": "医保报销",
+    "dept": "校医院",
+    "location": "一站式服务大厅 13 号窗口",
+    "duration_days": 15,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0020",
+    "name": "就业推荐表盖章",
+    "dept": "就业指导中心",
+    "location": "一站式服务大厅 14 号窗口",
+    "duration_days": 2,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0021",
+    "name": "出国成绩单密封件",
+    "dept": "教务处",
+    "location": "一站式服务大厅 3 号窗口",
+    "duration_days": 3,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0022",
+    "name": "交换生学分认定",
+    "dept": "国际交流处",
+    "location": "一站式服务大厅 10 号窗口",
+    "duration_days": 10,
+    "version": "2026版",
+    "status": ""
+  },
+  {
+    "item_id": "ITEM-0023",
+    "name": "缓考申请",
+    "dept": "教务处",
+    "location": "一站式服务大厅 3 号窗口",
+    "duration_days": 7,
+    "version": "2026版",
+    "status": "在用"
+  },
+  {
+    "item_id": "ITEM-0024",
+    "name": "重修报名",
+    "dept": "教务处",
+    "location": "一站式服务大厅 3 号窗口",
+    "duration_days": 8,
+    "version": "2026版",
+    "status": "在用"
+  }
+]

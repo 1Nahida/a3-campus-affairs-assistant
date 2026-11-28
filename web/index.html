@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A3 校园事务咨询</title>
+<style>
+  :root{
+    --paper:#F2F1EC;
+    --card:#FCFBF7;
+    --ink:#17201C;
+    --ink-soft:#3C453F;
+    --green:#134E3A;
+    --green-soft:#E3E9E2;
+    --seal:#B23A2E;
+    --line:#D3D0C5;
+    --muted:#6F746C;
+    --sans:"Noto Sans SC","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    --serif:"Noto Serif SC","Songti SC","SimSun",serif;
+    --mono:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:15px;
+    line-height:1.7;
+    -webkit-font-smoothing:antialiased;
+  }
+  .shell{
+    max-width:1080px;
+    margin:0 auto;
+    min-height:100%;
+    display:flex;
+    flex-direction:column;
+    padding:28px 28px 20px;
+  }
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:16px;
+    padding-bottom:14px;
+    border-bottom:1px solid var(--ink);
+  }
+  h1{
+    margin:0;
+    font-family:var(--serif);
+    font-size:26px;
+    font-weight:600;
+    letter-spacing:.02em;
+  }
+  .sub{
+    font-size:13px;
+    color:var(--muted);
+    white-space:nowrap;
+  }
+  main{
+    flex:1;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 312px;
+    gap:28px;
+    padding:26px 0 18px;
+    align-items:start;
+  }
+
+  /* 左：问答 */
+  .thread{min-width:0;display:flex;flex-direction:column;gap:28px}
+  .empty{
+    color:var(--muted);
+    font-size:14px;
+    max-width:38ch;
+    padding-top:6px;
+  }
+  .turn{min-width:0}
+  .q{
+    display:flex;
+    justify-content:flex-end;
+  }
+  .q span{
+    display:inline-block;
+    background:var(--green-soft);
+    border:1px solid #CFDBD2;
+    padding:9px 14px;
+    border-radius:2px;
+    max-width:min(100%,46ch);
+    line-height:1.6;
+  }
+  .a{margin-top:14px;max-width:64ch}
+  .a p{margin:0 0 10px}
+  .a p:last-child{margin-bottom:0}
+  .a strong{font-weight:600;color:var(--green)}
+  .a .meta{
+    margin-top:10px;
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--muted);
+    letter-spacing:.01em;
+  }
+  .a .meta b{font-weight:400;color:var(--ink-soft)}
+  .pending{color:var(--muted)}
+  .pending::after{
+    content:"";
+    display:inline-block;
+    width:6px;height:6px;
+    margin-left:8px;
+    background:var(--green);
+    border-radius:50%;
+    animation:blink 1.1s ease-in-out infinite;
+  }
+  @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+  .fail{color:var(--seal)}
+
+  /* 右：办事条 */
+  aside{position:relative}
+  .ticket{
+    position:relative;
+    background:#FFFFFF;
+    border:1px solid #DCD8CB;
+    border-bottom:none;
+    padding:18px 18px 16px;
+    box-shadow:0 12px 26px -20px rgba(23,32,28,.55);
+    opacity:0;
+    transform:translateY(6px);
+    transition:opacity .22s ease,transform .22s ease;
+  }
+  .ticket.show{opacity:1;transform:none}
+  .ticket::after{
+    content:"";
+    position:absolute;
+    left:-1px;right:-1px;
+    bottom:-7px;
+    height:7px;
+    background:radial-gradient(circle at 7px 0,transparent 4.6px,#FFFFFF 5px) repeat-x;
+    background-size:14px 7px;
+  }
+  .tk-head{
+    font-size:11px;
+    letter-spacing:.18em;
+    color:var(--muted);
+    font-family:var(--mono);
+    padding-bottom:10px;
+    border-bottom:1px dashed var(--line);
+    margin-bottom:12px;
+  }
+  .tk-name{
+    font-family:var(--serif);
+    font-size:19px;
+    font-weight:600;
+    line-height:1.4;
+  }
+  .tk-id{
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--muted);
+    margin-top:2px;
+    letter-spacing:.04em;
+  }
+  .tk-rows{margin:14px 0 0;padding:0;list-style:none}
+  .tk-rows li{
+    display:grid;
+    grid-template-columns:64px minmax(0,1fr);
+    gap:10px;
+    padding:7px 0;
+    border-top:1px solid #E8E5DA;
+    font-size:13.5px;
+    line-height:1.55;
+  }
+  .tk-rows li span:first-child{color:var(--muted);font-size:12.5px}
+  .tk-rows li span:last-child{color:var(--ink-soft);word-break:break-all}
+  .tk-none{
+    color:var(--muted);
+    font-size:13.5px;
+    line-height:1.7;
+    padding:2px 0 0;
+  }
+  .state{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}
+  .state i{width:6px;height:6px;border-radius:50%;display:inline-block}
+  .state.ok i{background:var(--green)}
+  .state.ok{color:var(--green)}
+  .state.dead i{background:var(--seal)}
+  .state.dead{color:var(--seal);font-weight:600}
+  .state.na i{background:#A9ADA4}
+  .state.na{color:var(--muted)}
+  .seal{
+    position:absolute;
+    right:14px;top:12px;
+    border:2px solid var(--seal);
+    color:var(--seal);
+    font-family:var(--serif);
+    font-size:11px;
+    letter-spacing:.14em;
+    padding:3px 6px 2px;
+    transform:rotate(7deg);
+    opacity:.85;
+  }
+
+  /* 输入 */
+  footer{
+    position:sticky;
+    bottom:0;
+    background:var(--paper);
+    z-index:2;
+  }
+  form{
+    display:flex;
+    gap:10px;
+    border-top:1px solid var(--ink);
+    padding-top:16px;
+  }
+  input[type=text]{
+    flex:1;
+    min-width:0;
+    border:1px solid var(--line);
+    background:var(--card);
+    color:var(--ink);
+    font-family:inherit;
+    font-size:15px;
+    padding:11px 14px;
+    border-radius:2px;
+    outline:none;
+  }
+  input[type=text]:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(19,78,58,.13)}
+  input[type=text]::placeholder{color:#9C9F96}
+  button{
+    border:1px solid var(--green);
+    background:var(--green);
+    color:#F7F5EE;
+    font-family:inherit;
+    font-size:14.5px;
+    padding:11px 26px;
+    border-radius:2px;
+    cursor:pointer;
+    transition:background .15s ease;
+  }
+  button:hover:not(:disabled){background:#0E4030}
+  button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+  button:disabled{background:#8E9A90;border-color:#8E9A90;cursor:default}
+  footer .hint{
+    margin-top:10px;
+    font-size:12px;
+    color:var(--muted);
+    display:flex;
+    justify-content:space-between;
+    gap:12px;
+  }
+  footer .hint b{font-weight:400;font-family:var(--mono)}
+
+  @media (max-width:860px){
+    .shell{padding:20px 16px 16px}
+    h1{font-size:22px}
+    .sub{display:none}
+    main{grid-template-columns:1fr;gap:22px}
+    aside{order:-1}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .ticket{transition:none;transform:none}
+    .pending::after{animation:none;opacity:.6}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <h1>A3 校园事务咨询</h1>
+    <div class="sub">办事流程 · 材料清单 · 窗口与时限</div>
+  </header>
+
+  <main>
+    <section class="thread" id="thread">
+      <div class="empty" id="empty">
+        问一句就行：学籍证明在哪个窗口办、要带什么、几天能拿到。
+      </div>
+    </section>
+
+    <aside>
+      <div class="ticket" id="ticket" hidden>
+        <div class="tk-head">本次办理</div>
+        <div class="tk-name" id="tk-name"></div>
+        <div class="tk-id" id="tk-id"></div>
+        <ul class="tk-rows" id="tk-rows"></ul>
+      </div>
+      <div class="tk-none" id="tk-none">
+        回答出来后，这里会列出事项的窗口、时限和版本状态。
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <form id="ask-form" autocomplete="off">
+      <input id="q" type="text" placeholder="例：研究生补办学生证要带什么？" aria-label="输入问题" required>
+      <button id="send" type="submit">提问</button>
+    </form>
+    <div class="hint">
+      <span>回答仅供参考，<b>以窗口受理为准</b></span>
+      <span id="status"></span>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function () {
+  const form = document.getElementById("ask-form");
+  const input = document.getElementById("q");
+  const send = document.getElementById("send");
+  const thread = document.getElementById("thread");
+  const empty = document.getElementById("empty");
+  const statusEl = document.getElementById("status");
+  const ticket = document.getElementById("ticket");
+  const tkNone = document.getElementById("tk-none");
+  const tkName = document.getElementById("tk-name");
+  const tkId = document.getElementById("tk-id");
+  const tkRows = document.getElementById("tk-rows");
+
+  const STATE = {
+    active: { cls: "ok", text: "现行有效" },
+    deprecated: { cls: "dead", text: "已废止" },
+    "": { cls: "na", text: "状态待核实" }
+  };
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+
+  // 只支持 **加粗** 与换行，够用且不引入第三方库
+  function render(text) {
+    const safe = esc(text);
+    const withBold = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    return withBold.split(/\n{2,}/).map(p => "<p>" + p.replace(/\n/g, "<br>") + "</p>").join("");
+  }
+
+  function addTurn(q) {
+    empty.hidden = true;
+    const turn = document.createElement("div");
+    turn.className = "turn";
+    turn.innerHTML = '<div class="q"><span></span></div><div class="a"><p class="pending">正在查办事指南</p></div>';
+    turn.querySelector(".q span").textContent = q;
+    thread.appendChild(turn);
+    thread.lastElementChild.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return turn.querySelector(".a");
+  }
+
+  function showItem(item) {
+    if (!item) {
+      ticket.hidden = true;
+      tkNone.hidden = false;
+      return;
+    }
+    const state = STATE[item.status] || STATE[""];
+    tkName.textContent = item.item_name || "";
+    tkId.textContent = item.item_id || "";
+    const rows = [
+      ["负责部门", item.office],
+      ["办理窗口", item.location],
+      ["承诺时限", item.processing_time],
+      ["版本", item.version]
+    ].filter(r => r[1]);
+    rows.push(["状态", null]);
+    tkRows.innerHTML = rows.map(([k, v]) => {
+      if (k === "状态") {
+        return `<li><span>${k}</span><span class="state ${state.cls}"><i></i>${state.text}</span></li>`;
+      }
+      return `<li><span>${k}</span><span>${esc(v)}</span></li>`;
+    }).join("");
+    const old = ticket.querySelector(".seal");
+    if (old) old.remove();
+    if (item.status === "deprecated") {
+      const seal = document.createElement("div");
+      seal.className = "seal";
+      seal.textContent = "已废止";
+      ticket.appendChild(seal);
+    }
+    tkNone.hidden = true;
+    ticket.hidden = false;
+    requestAnimationFrame(() => ticket.classList.add("show"));
+  }
+
+  async function ask(question) {
+    const box = addTurn(question);
+    send.disabled = true;
+    statusEl.textContent = "";
+    try {
+      const res = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question })
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        box.innerHTML = '<p class="fail">没查成：' + esc(data.error || "未知错误") + "</p>";
+        showItem(null);
+        return;
+      }
+      box.innerHTML = render(data.answer || "（模型没有返回内容）");
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const bits = [];
+      if (data.tools && data.tools.length) bits.push("工具 " + data.tools.join("、"));
+      bits.push("检索 " + data.hits + " 段");
+      bits.push((data.latency_ms / 1000).toFixed(1) + " 秒");
+      bits.push(data.model);
+      meta.innerHTML = bits.map(b => "<b>" + esc(b) + "</b>").join(" · ");
+      box.appendChild(meta);
+      showItem(data.item);
+      statusEl.textContent = "完成";
+      box.scrollIntoView({ block: "end", behavior: "smooth" });
+    } catch (err) {
+      box.innerHTML = '<p class="fail">连不上服务：' + esc(err.message) + "</p>";
+      showItem(null);
+    } finally {
+      send.disabled = false;
+      input.focus();
+    }
+  }
+
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const q = input.value.trim();
+    if (!q) return;
+    input.value = "";
+    ask(q);
+  });
+})();
+</script>
+</body>
+</html>

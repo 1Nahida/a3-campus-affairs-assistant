@@ -1,0 +1,322 @@
+[
+  {
+    "material_id": "MATERIAL-0001",
+    "item_id": "ITEM-0001",
+    "student_type": "本科",
+    "name": "学生证",
+    "original_required": true,
+    "note": "需在有效期内"
+  },
+  {
+    "material_id": "MATERIAL-0002",
+    "item_id": "ITEM-0001",
+    "student_type": "本科",
+    "name": "身份证",
+    "original_required": true,
+    "note": "正反面复印在同一页"
+  },
+  {
+    "material_id": "MATERIAL-0003",
+    "item_id": "ITEM-0001",
+    "student_type": "本科",
+    "name": "学籍证明申请表",
+    "original_required": true,
+    "note": "辅导员签字"
+  },
+  {
+    "material_id": "MATERIAL-0004",
+    "item_id": "ITEM-0001",
+    "student_type": "研究生",
+    "name": "学生证",
+    "original_required": true,
+    "note": "需在有效期内"
+  },
+  {
+    "material_id": "MATERIAL-0005",
+    "item_id": "ITEM-0001",
+    "student_type": "研究生",
+    "name": "身份证",
+    "original_required": true,
+    "note": "正反面复印在同一页"
+  },
+  {
+    "material_id": "MATERIAL-0006",
+    "item_id": "ITEM-0001",
+    "student_type": "研究生",
+    "name": "学籍证明申请表",
+    "original_required": true,
+    "note": "导师签字"
+  },
+  {
+    "material_id": "MATERIAL-0007",
+    "item_id": "ITEM-0001",
+    "student_type": "留学生",
+    "name": "护照复印件",
+    "original_required": true,
+    "note": "照片页与签证页"
+  },
+  {
+    "material_id": "MATERIAL-0008",
+    "item_id": "ITEM-0001",
+    "student_type": "留学生",
+    "name": "在读证明英文版",
+    "original_required": true,
+    "note": "由国际交流处出具"
+  },
+  {
+    "material_id": "MATERIAL-0009",
+    "item_id": "ITEM-0001",
+    "student_type": "留学生",
+    "name": "学生证",
+    "original_required": true,
+    "note": "需在有效期内"
+  },
+  {
+    "material_id": "MATERIAL-0010",
+    "item_id": "ITEM-0001",
+    "student_type": "留学生",
+    "name": "学籍证明申请表",
+    "original_required": true,
+    "note": "需本人签字"
+  },
+  {
+    "material_id": "MATERIAL-0011",
+    "item_id": "ITEM-0002",
+    "student_type": "本科",
+    "name": "学生证",
+    "original_required": true,
+    "note": "本人办理，不得代办"
+  },
+  {
+    "material_id": "MATERIAL-0012",
+    "item_id": "ITEM-0002",
+    "student_type": "本科",
+    "name": "身份证",
+    "original_required": false,
+    "note": "现场核验后归还"
+  },
+  {
+    "material_id": "MATERIAL-0013",
+    "item_id": "ITEM-0002",
+    "student_type": "研究生",
+    "name": "学生证",
+    "original_required": true,
+    "note": "本人办理，不得代办"
+  },
+  {
+    "material_id": "MATERIAL-0014",
+    "item_id": "ITEM-0002",
+    "student_type": "研究生",
+    "name": "身份证",
+    "original_required": false,
+    "note": "现场核验后归还"
+  },
+  {
+    "material_id": "MATERIAL-0015",
+    "item_id": "ITEM-0002",
+    "student_type": "留学生",
+    "name": "护照",
+    "original_required": true,
+    "note": "本人办理，不得代办"
+  },
+  {
+    "material_id": "MATERIAL-0016",
+    "item_id": "ITEM-0002",
+    "student_type": "留学生",
+    "name": "在读证明英文版",
+    "original_required": false,
+    "note": "申请英文成绩单时提供"
+  },
+  {
+    "material_id": "MATERIAL-0017",
+    "item_id": "ITEM-0003",
+    "student_type": "本科",
+    "name": "发票原件",
+    "original_required": true,
+    "note": "抬头须为学校名称"
+  },
+  {
+    "material_id": "MATERIAL-0018",
+    "item_id": "ITEM-0003",
+    "student_type": "本科",
+    "name": "报销单",
+    "original_required": true,
+    "note": "经办人签字"
+  },
+  {
+    "material_id": "MATERIAL-0019",
+    "item_id": "ITEM-0003",
+    "student_type": "本科",
+    "name": "银行卡复印件",
+    "original_required": false,
+    "note": "注明开户行"
+  },
+  {
+    "material_id": "MATERIAL-0020",
+    "item_id": "ITEM-0003",
+    "student_type": "本科",
+    "name": "活动证明",
+    "original_required": false,
+    "note": "指导教师签字"
+  },
+  {
+    "material_id": "MATERIAL-0021",
+    "item_id": "ITEM-0004",
+    "student_type": "本科",
+    "name": "宿舍调整申请表",
+    "original_required": true,
+    "note": "辅导员签字"
+  },
+  {
+    "material_id": "MATERIAL-0022",
+    "item_id": "ITEM-0004",
+    "student_type": "本科",
+    "name": "原宿舍退宿单",
+    "original_required": true,
+    "note": "宿管员签字"
+  },
+  {
+    "material_id": "MATERIAL-0023",
+    "item_id": "ITEM-0004",
+    "student_type": "本科",
+    "name": "新宿舍接收单",
+    "original_required": false,
+    "note": "调整后补交"
+  },
+  {
+    "material_id": "MATERIAL-0024",
+    "item_id": "ITEM-0004",
+    "student_type": "研究生",
+    "name": "宿舍调整申请表",
+    "original_required": true,
+    "note": "导师签字"
+  },
+  {
+    "material_id": "MATERIAL-0025",
+    "item_id": "ITEM-0004",
+    "student_type": "研究生",
+    "name": "原宿舍退宿单",
+    "original_required": true,
+    "note": "宿管员签字"
+  },
+  {
+    "material_id": "MATERIAL-0026",
+    "item_id": "ITEM-0005",
+    "student_type": "本科",
+    "name": "国家助学金申请表",
+    "original_required": true,
+    "note": "双面打印"
+  },
+  {
+    "material_id": "MATERIAL-0027",
+    "item_id": "ITEM-0005",
+    "student_type": "本科",
+    "name": "家庭经济困难说明",
+    "original_required": true,
+    "note": "需手写签名"
+  },
+  {
+    "material_id": "MATERIAL-0028",
+    "item_id": "ITEM-0005",
+    "student_type": "本科",
+    "name": "上一学年成绩单",
+    "original_required": false,
+    "note": "加盖学院公章"
+  },
+  {
+    "material_id": "MATERIAL-0029",
+    "item_id": "ITEM-0005",
+    "student_type": "研究生",
+    "name": "国家助学金申请表",
+    "original_required": true,
+    "note": "双面打印"
+  },
+  {
+    "material_id": "MATERIAL-0030",
+    "item_id": "ITEM-0005",
+    "student_type": "研究生",
+    "name": "家庭经济困难说明",
+    "original_required": true,
+    "note": "需手写签名"
+  },
+  {
+    "material_id": "MATERIAL-0031",
+    "item_id": "ITEM-0006",
+    "student_type": "本科",
+    "name": "奖学金申请表",
+    "original_required": true,
+    "note": "学院盖章"
+  },
+  {
+    "material_id": "MATERIAL-0032",
+    "item_id": "ITEM-0006",
+    "student_type": "本科",
+    "name": "成绩单",
+    "original_required": true,
+    "note": "教务处出具"
+  },
+  {
+    "material_id": "MATERIAL-0033",
+    "item_id": "ITEM-0006",
+    "student_type": "本科",
+    "name": "获奖证明",
+    "original_required": false,
+    "note": "复印件即可"
+  },
+  {
+    "material_id": "MATERIAL-0034",
+    "item_id": "ITEM-0006",
+    "student_type": "研究生",
+    "name": "奖学金申请表",
+    "original_required": true,
+    "note": "学院盖章"
+  },
+  {
+    "material_id": "MATERIAL-0035",
+    "item_id": "ITEM-0006",
+    "student_type": "研究生",
+    "name": "科研成果清单",
+    "original_required": true,
+    "note": "导师签字"
+  },
+  {
+    "material_id": "MATERIAL-0036",
+    "item_id": "ITEM-0016",
+    "student_type": "本科",
+    "name": "学生证复印件",
+    "original_required": false,
+    "note": "旧版仅需复印件"
+  },
+  {
+    "material_id": "MATERIAL-0037",
+    "item_id": "ITEM-0016",
+    "student_type": "本科",
+    "name": "委托书",
+    "original_required": false,
+    "note": "旧版允许他人代办"
+  },
+  {
+    "material_id": "MATERIAL-0038",
+    "item_id": "ITEM-0016",
+    "student_type": "研究生",
+    "name": "学生证复印件",
+    "original_required": false,
+    "note": "旧版仅需复印件"
+  },
+  {
+    "material_id": "MATERIAL-0039",
+    "item_id": "ITEM-0008",
+    "student_type": "留学生",
+    "name": "护照复印件",
+    "original_required": true,
+    "note": ""
+  },
+  {
+    "material_id": "MATERIAL-0040",
+    "item_id": "ITEM-0008",
+    "student_type": "留学生",
+    "name": "学生证",
+    "original_required": null,
+    "note": "现场核验"
+  }
+]
