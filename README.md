@@ -66,6 +66,25 @@ python app.py
 python app.py "学籍证明在哪个窗口办？要几天？"
 ```
 
+### Mock 数据服务（可选）
+
+只读数据接口，用于核对 `data/` 里的三张表：
+
+```bash
+python mock_server.py
+```
+
+默认监听 `http://127.0.0.1:8103`，浏览器打开 `/docs` 可交互调试：
+
+```bash
+curl http://127.0.0.1:8103/health
+curl http://127.0.0.1:8103/service_items/ITEM-0001
+curl "http://127.0.0.1:8103/materials?item_id=ITEM-0001"
+```
+
+项目默认直接读 `data/`，不依赖这个服务；它和 `data/` 同源，
+用来核对数据，或将来把数据源换成 HTTP。
+
 ### 网页版
 
 ```bash
@@ -104,6 +123,7 @@ python -m eval.run_eval
 a3-campus-affairs-assistant/
 ├── app.py                   # 命令行入口
 ├── server.py                # 网页版服务（FastAPI）
+├── mock_server.py           # 只读 Mock 数据服务（8103）
 ├── web/index.html           # 网页版界面
 ├── data/                    # 事项 / 材料 / 部门三张表（与 Mock 同源）
 ├── knowledge_base/          # 8 份校园事务指南 Markdown
