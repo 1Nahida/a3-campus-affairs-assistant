@@ -44,7 +44,7 @@ DEFAULT_EMBEDDING_MODEL = "bge-m3"
 DEFAULT_MOCK_BASE_URL = "http://127.0.0.1:8103"
 
 # 支持的生成模型服务商；新增服务商时在这里登记并补一条预设。
-SUPPORTED_LLM_PROVIDERS: tuple[str, ...] = ("ollama", "deepseek")
+SUPPORTED_LLM_PROVIDERS: tuple[str, ...] = ("ollama", "deepseek", "dashscope")
 
 # 每个服务商的默认地址、模型名、Key 环境变量名，以及是否必须提供 Key。
 # 本地 Ollama 不校验 Key，key_required 为 False。
@@ -59,6 +59,12 @@ _PROVIDER_PRESETS: dict[str, dict[str, object]] = {
         "api_base": "https://api.deepseek.com",
         "model": "deepseek-chat",
         "key_env": "DEEPSEEK_API_KEY",
+        "key_required": True,
+    },
+    "dashscope": {
+        "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "model": "qwen4-max",
+        "key_env": "DASHSCOPE_API_KEY",
         "key_required": True,
     },
 }

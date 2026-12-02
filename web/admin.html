@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>后台管理 · A3 校园事务咨询</title>
+<style>
+  :root{
+    --paper:#F2F1EC; --ink:#1E211D; --muted:#6F7369; --line:#D9D8D0;
+    --green:#134E3A; --green-soft:#2A6B53; --red:#B23A2E; --warm:#8A6A3A;
+    --serif:"Noto Serif SC","Source Han Serif SC","Songti SC",SimSun,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:14px}
+  a{color:var(--green)}
+  header{
+    display:flex;align-items:baseline;justify-content:space-between;gap:16px;
+    max-width:1180px;margin:0 auto;padding:22px 28px 16px;border-bottom:1px solid var(--line);
+  }
+  header h1{margin:0;font-family:var(--serif);font-size:23px;letter-spacing:.05em;font-weight:600}
+  header .right{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--muted)}
+  header .right b{color:var(--ink);font-weight:600}
+  .btn{
+    padding:6px 13px;font-size:12.5px;border:1px solid var(--line);background:#FFFDF8;
+    color:var(--ink);border-radius:2px;cursor:pointer;font-family:var(--sans);
+  }
+  .btn:hover{border-color:var(--green);color:var(--green)}
+  .btn.primary{background:var(--green);color:#F7F4EC;border-color:var(--green)}
+  .btn.primary:hover{background:var(--green-soft);color:#fff}
+  .btn.danger{color:var(--red);border-color:#E3C7C2}
+  main{max-width:1180px;margin:0 auto;padding:22px 28px 60px}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;margin-bottom:24px}
+  .stat{background:#FFFDF8;border:1px solid var(--line);border-radius:2px;padding:14px 16px}
+  .stat .n{font-family:var(--serif);font-size:24px;line-height:1.1}
+  .stat .k{margin-top:5px;font-size:12px;color:var(--muted);letter-spacing:.04em}
+
+  .tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:18px;flex-wrap:wrap}
+  .tab{
+    padding:9px 14px;font-size:13.5px;color:var(--muted);background:none;border:0;
+    border-bottom:2px solid transparent;cursor:pointer;font-family:var(--sans);
+  }
+  .tab.on{color:var(--green);border-bottom-color:var(--green);font-weight:600}
+
+  table{width:100%;border-collapse:collapse;background:#FFFDF8;border:1px solid var(--line)}
+  th,td{padding:9px 11px;text-align:left;border-bottom:1px solid #EAE8E0;font-size:13px;vertical-align:top}
+  th{background:#EDEBE3;font-weight:600;color:#4A4E45;font-size:12.5px;letter-spacing:.03em}
+  tr:last-child td{border-bottom:0}
+  td.mono{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+  .tag{
+    display:inline-block;padding:1px 7px;border-radius:2px;font-size:11.5px;
+    background:#E7E9E0;color:#4A5A45;
+  }
+  .tag.red{background:#F5E3DF;color:var(--red)}
+  .tag.warm{background:#F3E9D8;color:var(--warm)}
+  .muted{color:var(--muted)}
+  .empty{padding:26px;text-align:center;color:var(--muted);background:#FFFDF8;border:1px dashed var(--line)}
+
+  .upload{background:#FFFDF8;border:1px solid var(--line);padding:18px;margin-bottom:18px}
+  .upload h3{margin:0 0 4px;font-family:var(--serif);font-size:16px;font-weight:600}
+  .upload p{margin:0 0 14px;font-size:12.5px;color:var(--muted)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  input[type=file]{
+    flex:1;min-width:220px;padding:8px;font-size:12.5px;background:#FBF9F3;
+    border:1px dashed var(--line);border-radius:2px;color:var(--muted);
+  }
+  select{
+    padding:6px 10px;font-size:13px;background:#FBF9F3;color:var(--ink);
+    border:1px solid var(--line);border-radius:2px;font-family:var(--sans);
+  }
+  .msg{margin-top:12px;font-size:13px;min-height:18px}
+  .msg.ok{color:var(--green)}
+  .msg.err{color:var(--red)}
+  .msg.warn{color:var(--warm)}
+</style>
+</head>
+<body>
+<header>
+  <h1>A3 校园事务咨询 · 后台</h1>
+  <div class="right">
+    <span>当前：<b id="who">—</b></span>
+    <a class="btn" href="/">信息查询</a>
+    <button class="btn" id="logout">退出</button>
+  </div>
+</header>
+
+<main>
+  <div class="stats" id="stats"></div>
+
+  <div class="tabs">
+    <button class="tab on" data-tab="users">用户</button>
+    <button class="tab" data-tab="sessions">会话</button>
+    <button class="tab" data-tab="questions">问题追踪</button>
+    <button class="tab" data-tab="prechecks">预审记录</button>
+    <button class="tab" data-tab="kb">知识库</button>
+  </div>
+
+  <section id="panel-users"></section>
+  <section id="panel-sessions" hidden></section>
+  <section id="panel-questions" hidden></section>
+  <section id="panel-prechecks" hidden></section>
+  <section id="panel-kb" hidden>
+    <div class="upload">
+      <h3>上传资料</h3>
+      <p>支持 PDF / Markdown / TXT / DOCX。入库前会清洗乱码、按内容去重；同名文件重新上传会归档旧版本。</p>
+      <div class="row">
+        <input type="file" id="file" accept=".pdf,.md,.markdown,.txt,.docx">
+        <select id="dept">
+          <option value="">所属部门（可选）</option>
+          <option>教务处</option><option>研究生院</option><option>学生工作部</option>
+          <option>财务处</option><option>国际交流处</option><option>档案馆</option>
+          <option>图书馆</option><option>保卫处</option><option>校医院</option>
+          <option>就业指导中心</option><option>后勤保障部</option>
+        </select>
+        <button class="btn primary" id="upload">上传并入库</button>
+      </div>
+      <div class="msg" id="uploadMsg"></div>
+    </div>
+    <div id="docList"></div>
+  </section>
+</main>
+
+<script>
+const state = { user: null, docs: [] };
+
+function el(tag, attrs = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') node.className = v;
+    else if (k === 'html') node.innerHTML = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for (const c of [].concat(children)) {
+    if (c == null || c === false) continue;
+    node.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return node;
+}
+
+function fmtTime(v) {
+  if (!v) return '—';
+  try {
+    const d = new Date(v);
+    if (isNaN(d)) return String(v);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  } catch { return String(v); }
+}
+
+async function api(path, opts) {
+  const resp = await fetch(path, opts);
+  if (resp.status === 401) { location.href = '/login'; throw new Error('未登录'); }
+  if (resp.status === 403) { location.href = '/'; throw new Error('无权限'); }
+  return resp.json();
+}
+
+async function loadMe() {
+  const data = await api('/api/me');
+  state.user = data.user;
+  document.getElementById('who').textContent =
+    `${data.user.display_name || data.user.username}（${data.user.role}）`;
+}
+
+async function loadStats() {
+  const data = await api('/api/admin/stats');
+  const s = data.stats;
+  const items = [
+    ['用户', s.users], ['会话', s.sessions], ['消息', s.messages],
+    ['待追踪问题', s.questions_open], ['已回答', s.questions_answered],
+    ['预审记录', s.prechecks], ['知识库文档', s.kb_docs],
+  ];
+  const box = document.getElementById('stats');
+  box.innerHTML = '';
+  for (const [k, n] of items) {
+    box.appendChild(el('div', { class: 'stat' }, [
+      el('div', { class: 'n' }, String(n ?? 0)),
+      el('div', { class: 'k' }, k),
+    ]));
+  }
+}
+
+async function loadUsers() {
+  const data = await api('/api/admin/users');
+  const rows = data.users.map((u) => el('tr', {}, [
+    el('td', { class: 'mono' }, u.id),
+    el('td', {}, u.username),
+    el('td', {}, u.display_name || '—'),
+    el('td', {}, el('span', { class: 'tag ' + (u.role === 'admin' ? 'warm' : '') }, u.role)),
+    el('td', {}, u.is_active ? '正常' : '停用'),
+    el('td', { class: 'mono' }, fmtTime(u.last_login_at)),
+  ]));
+  document.getElementById('panel-users').innerHTML = '';
+  document.getElementById('panel-users').appendChild(table(
+    ['ID', '账号', '姓名', '角色', '状态', '最近登录'], rows));
+}
+
+async function loadSessions() {
+  const data = await api('/api/admin/sessions');
+  const rows = data.sessions.map((s) => el('tr', {}, [
+    el('td', { class: 'mono' }, s.id),
+    el('td', {}, s.title || '（无标题）'),
+    el('td', {}, s.username || '—'),
+    el('td', {}, String(s.msg_count ?? 0)),
+    el('td', { class: 'mono' }, fmtTime(s.last_active_at)),
+  ]));
+  document.getElementById('panel-sessions').innerHTML = '';
+  document.getElementById('panel-sessions').appendChild(table(
+    ['ID', '标题', '用户', '消息数', '最近活动'], rows));
+}
+
+async function loadQuestions() {
+  const data = await api('/api/admin/questions');
+  const rows = data.questions.map((q) => el('tr', {}, [
+    el('td', { class: 'mono' }, q.id),
+    el('td', {}, q.question),
+    el('td', {}, q.username || '—'),
+    el('td', {}, el('span', {
+      class: 'tag ' + (q.status === 'open' ? 'red' : ''),
+    }, q.status === 'open' ? '待回答' : '已回答')),
+    el('td', {}, q.answer || q.answer_note || '—'),
+    el('td', { class: 'mono' }, fmtTime(q.created_at)),
+  ]));
+  document.getElementById('panel-questions').innerHTML = '';
+  document.getElementById('panel-questions').appendChild(table(
+    ['ID', '问题', '用户', '状态', '答案 / 备注', '提问时间'], rows));
+}
+
+async function loadPrechecks() {
+  const data = await api('/api/admin/prechecks');
+  const rows = data.prechecks.map((p) => el('tr', {}, [
+    el('td', { class: 'mono' }, p.pre_id || '—'),
+    el('td', { class: 'mono' }, p.item_id || '—'),
+    el('td', {}, p.student_type || '—'),
+    el('td', {}, p.username || '—'),
+    el('td', { class: 'mono' }, fmtTime(p.created_at)),
+  ]));
+  document.getElementById('panel-prechecks').innerHTML = '';
+  document.getElementById('panel-prechecks').appendChild(table(
+    ['预审号', '事项', '学生类型', '用户', '时间'], rows));
+}
+
+async function loadDocs() {
+  // 加时间戳：删完立刻重拉时，避免浏览器拿同一 URL 的缓存
+  const data = await api('/api/docs?t=' + Date.now());
+  state.docs = data.docs;
+  const rows = state.docs.map((d) => el('tr', {}, [
+    el('td', { class: 'mono' }, d.id),
+    el('td', {}, d.title || d.filename),
+    el('td', { class: 'mono' }, d.filename),
+    el('td', {}, d.dept || '—'),
+    el('td', {}, String(d.chunks ?? 0)),
+    el('td', {}, el('span', { class: 'tag ' + (d.status === 'archived' ? 'red' : '') }, d.status)),
+    el('td', { class: 'mono' }, fmtTime(d.created_at)),
+    el('td', {}, el('button', {
+      class: 'btn danger',
+      onclick: () => removeDoc(d.id, d.title || d.filename),
+    }, '删除')),
+  ]));
+  const box = document.getElementById('docList');
+  box.innerHTML = '';
+  box.appendChild(table(['ID', '标题', '文件名', '部门', '分块', '状态', '入库时间', ''], rows));
+}
+
+function table(headers, rows) {
+  if (!rows.length) return el('div', { class: 'empty' }, '暂无数据');
+  return el('table', {}, [
+    el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h)))),
+    el('tbody', {}, rows),
+  ]);
+}
+
+async function removeDoc(id, name) {
+  if (!confirm(`删除《${name}》？该文档的分块会一并删除。`)) return;
+  const data = await api(`/api/docs/${id}`, { method: 'DELETE' });
+  if (!data.ok) { alert(data.error || '删除失败'); return; }
+  // 先本地摘掉这一行，页面立刻有反馈；再拉一次确保与库里一致
+  state.docs = (state.docs || []).filter((d) => d.id !== id);
+  const box = document.getElementById('docList');
+  box.innerHTML = '<p class="msg">已删除，正在刷新…</p>';
+  await loadDocs();
+  await loadStats();
+}
+
+async function upload() {
+  const input = document.getElementById('file');
+  const msg = document.getElementById('uploadMsg');
+  if (!input.files.length) { msg.className = 'msg err'; msg.textContent = '请先选择一个文件'; return; }
+  const form = new FormData();
+  form.append('file', input.files[0]);
+  form.append('dept', document.getElementById('dept').value);
+  msg.className = 'msg'; msg.textContent = '上传中，请稍候…';
+  try {
+    const resp = await fetch('/api/upload', { method: 'POST', body: form });
+    const data = await resp.json();
+    if (data.ok) {
+      msg.className = 'msg ok';
+      msg.textContent = `${data.message}（用时 ${data.elapsed}s）`;
+      input.value = '';
+      loadDocs(); loadStats();
+    } else if (data.status === 'duplicate') {
+      msg.className = 'msg warn';
+      msg.textContent = data.message;
+    } else {
+      msg.className = 'msg err';
+      msg.textContent = data.message || '上传失败';
+    }
+    if (data.warnings && data.warnings.length) {
+      msg.className = 'msg warn';
+      msg.textContent += ' ⚠ ' + data.warnings.join('；');
+    }
+  } catch (err) {
+    msg.className = 'msg err';
+    msg.textContent = '上传失败：' + err.message;
+  }
+}
+
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((t) => t.classList.remove('on'));
+    tab.classList.add('on');
+    const name = tab.dataset.tab;
+    for (const p of ['users', 'sessions', 'questions', 'prechecks', 'kb']) {
+      document.getElementById('panel-' + p).hidden = p !== name;
+    }
+    if (name === 'kb') loadDocs();
+  });
+});
+
+document.getElementById('upload').addEventListener('click', upload);
+document.getElementById('logout').addEventListener('click', async () => {
+  await fetch('/api/logout', { method: 'POST' });
+  location.href = '/login';
+});
+
+(async function init() {
+  try {
+    await loadMe();
+    await Promise.all([loadStats(), loadUsers(), loadSessions(), loadQuestions(), loadPrechecks()]);
+  } catch (err) {
+    console.error(err);
+  }
+})();
+</script>
+</body>
+</html>

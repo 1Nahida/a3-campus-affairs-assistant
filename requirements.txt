@@ -26,6 +26,11 @@ numpy>=1.26,<3.0
 pandas>=2.0,<4.0
 pytest>=8.0,<10.0
 
+# ---- Web 版新增：数据库、用户上传 ----
+pymysql>=1.1,<2.0
+pypdf>=4.0,<8.0
+python-docx>=1.1,<2.0
+
 # ---- 第 7-9 天（LangChain 迁移）需要时再装，取消下面注释 ----
 # langchain>=1.0,<2.0
 # langchain-openai>=1.0,<2.0

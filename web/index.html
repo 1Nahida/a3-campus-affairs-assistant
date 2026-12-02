@@ -58,6 +58,39 @@
     color:var(--muted);
     white-space:nowrap;
   }
+  .topbar{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:12.5px;
+    color:var(--muted);
+    flex-wrap:wrap;
+    justify-content:flex-end;
+  }
+  .topbar select{
+    padding:4px 8px;
+    font-size:12.5px;
+    font-family:var(--mono);
+    color:var(--ink);
+    background:#FBFAF4;
+    border:1px solid var(--line);
+    border-radius:2px;
+    max-width:190px;
+  }
+  .topbar .who{white-space:nowrap}
+  .topbar .ghost{
+    padding:4px 10px;
+    font-size:12.5px;
+    font-family:var(--sans);
+    color:var(--muted);
+    background:none;
+    border:1px solid var(--line);
+    border-radius:2px;
+    cursor:pointer;
+  }
+  .topbar .ghost:hover{color:var(--ink);border-color:var(--ink-soft)}
+  .topbar a{color:var(--green);text-decoration:none;border-bottom:1px solid transparent}
+  .topbar a:hover{border-bottom-color:var(--green)}
   main{
     flex:1;
     display:grid;
@@ -266,7 +299,12 @@
 <div class="shell">
   <header>
     <h1>A3 校园事务咨询</h1>
-    <div class="sub">办事流程 · 材料清单 · 窗口与时限</div>
+    <div class="topbar">
+      <select id="model" title="切换回答所用的模型" aria-label="选择模型"></select>
+      <span class="who" id="who"></span>
+      <a id="adminLink" href="/admin" hidden>后台</a>
+      <button class="ghost" id="logout" type="button">退出</button>
+    </div>
   </header>
 
   <main>
@@ -314,6 +352,9 @@
   const tkName = document.getElementById("tk-name");
   const tkId = document.getElementById("tk-id");
   const tkRows = document.getElementById("tk-rows");
+  const modelSel = document.getElementById("model");
+  const who = document.getElementById("who");
+  const adminLink = document.getElementById("adminLink");
 
   const STATE = {
     active: { cls: "ok", text: "现行有效" },
@@ -332,6 +373,13 @@
     return withBold.split(/\n{2,}/).map(p => "<p>" + p.replace(/\n/g, "<br>") + "</p>").join("");
   }
 
+  function scrollToEnd() {
+    // 等一帧再滚：刚插入的节点还没参与布局，直接算高度会少一截
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+    });
+  }
+
   function addTurn(q) {
     empty.hidden = true;
     const turn = document.createElement("div");
@@ -339,7 +387,7 @@
     turn.innerHTML = '<div class="q"><span></span></div><div class="a"><p class="pending">正在查办事指南</p></div>';
     turn.querySelector(".q span").textContent = q;
     thread.appendChild(turn);
-    thread.lastElementChild.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    scrollToEnd();
     return turn.querySelector(".a");
   }
 
@@ -386,9 +434,16 @@
       const res = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question })
+        body: JSON.stringify({
+          question,
+          session_key: localStorage.getItem("a3_session") || null,
+          model: modelSel.value || null
+        })
       });
       const data = await res.json();
+      if (data.session_key) {
+        localStorage.setItem("a3_session", data.session_key);
+      }
       if (!data.ok) {
         box.innerHTML = '<p class="fail">没查成：' + esc(data.error || "未知错误") + "</p>";
         showItem(null);
@@ -406,7 +461,7 @@
       box.appendChild(meta);
       showItem(data.item);
       statusEl.textContent = "完成";
-      box.scrollIntoView({ block: "end", behavior: "smooth" });
+      scrollToEnd();
     } catch (err) {
       box.innerHTML = '<p class="fail">连不上服务：' + esc(err.message) + "</p>";
       showItem(null);
@@ -423,6 +478,47 @@
     input.value = "";
     ask(q);
   });
+
+  // ---- 登录态、模型列表 ----
+  async function boot() {
+    try {
+      const meResp = await fetch("/api/me");
+      if (meResp.status === 401) { location.href = "/login"; return; }
+      const me = await meResp.json();
+      if (me && me.user) {
+        who.textContent = me.user.display_name || me.user.username;
+        if (me.user.role === "admin") adminLink.hidden = false;
+      }
+    } catch (err) {
+      console.warn("读取登录态失败", err);
+    }
+    try {
+      const mResp = await fetch("/api/models");
+      const m = await mResp.json();
+      const groups = (m && m.groups) || [];
+      if (groups.length) {
+        modelSel.innerHTML = groups.map(g => {
+          const opts = g.items.map(it =>
+            `<option value="${esc(it.id)}"${it.id === m.current ? " selected" : ""}>` +
+            `${esc(it.label)}${it.ready === false ? "（未配 Key）" : ""}</option>`
+          ).join("");
+          return `<optgroup label="${esc(g.name)}">${opts}</optgroup>`;
+        }).join("");
+      } else {
+        modelSel.innerHTML = "<option value=''>模型列表不可用</option>";
+      }
+    } catch (err) {
+      modelSel.innerHTML = "<option value=''>模型列表不可用</option>";
+    }
+  }
+
+  document.getElementById("logout").addEventListener("click", async () => {
+    try { await fetch("/api/logout", { method: "POST" }); } catch (e) {}
+    localStorage.removeItem("a3_session");
+    location.href = "/login";
+  });
+
+  boot();
 })();
 </script>
 </body>
