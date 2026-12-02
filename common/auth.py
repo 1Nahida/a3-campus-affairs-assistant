@@ -36,7 +36,7 @@ def verify_password(password: str, password_hash: str, salt: str) -> bool:
 
 
 def create_user(username: str, password: str, role: str = "student",
-                display_name: str = "") -> int:
+                display_name: str = "", class_name: str = "", grade: str = "") -> int:
     if role not in ROLES:
         raise ValueError(f"未知角色：{role}")
     username = (username or "").strip()
@@ -46,8 +46,10 @@ def create_user(username: str, password: str, role: str = "student",
         raise ValueError(f"用户名已存在：{username}")
     pwd_hash, salt = hash_password(password)
     return db.execute(
-        "INSERT INTO users (username, password_hash, salt, role, display_name) VALUES (%s,%s,%s,%s,%s)",
-        (username, pwd_hash, salt, role, display_name or username),
+        "INSERT INTO users (username, password_hash, salt, role, display_name, class_name, grade) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+        (username, pwd_hash, salt, role, display_name or username,
+         (class_name or "").strip()[:64], (grade or "").strip()[:16]),
     )
 
 
@@ -67,20 +69,48 @@ def authenticate(username: str, password: str) -> dict | None:
 
 def get_user(user_id: int) -> dict | None:
     return db.query_one(
-        "SELECT id, username, role, display_name, is_active, created_at FROM users WHERE id = %s",
+        "SELECT id, username, role, display_name, class_name, grade, is_active, created_at "
+        "FROM users WHERE id = %s",
         (user_id,),
     )
 
 
 def list_users() -> list[dict]:
     return db.query(
-        "SELECT id, username, role, display_name, is_active, created_at "
+        "SELECT id, username, role, display_name, class_name, grade, is_active, created_at "
         "FROM users ORDER BY id"
     )
 
 
 def set_active(user_id: int, active: bool) -> None:
     db.execute("UPDATE users SET is_active = %s WHERE id = %s", (1 if active else 0, user_id))
+
+
+def set_role(user_id: int, role: str) -> None:
+    """修改用户角色；管理员账号不允许在后台被降级。"""
+    if role not in ROLES:
+        raise ValueError(f"未知角色：{role}")
+    db.execute("UPDATE users SET role = %s WHERE id = %s", (role, user_id))
+
+
+def update_user(user_id: int, fields: dict) -> None:
+    """按白名单更新账号信息。"""
+    allowed = {"display_name", "class_name", "grade", "role"}
+    sets, params = [], []
+    for key, value in fields.items():
+        if key not in allowed:
+            continue
+        sets.append(f"{key} = %s")
+        params.append(value)
+    if not sets:
+        return
+    params.append(user_id)
+    db.execute(f"UPDATE users SET {', '.join(sets)} WHERE id = %s", tuple(params))
+
+
+def delete_user(user_id: int) -> None:
+    """删除用户；其会话、问题与预审记录由外键级联清理。"""
+    db.execute("DELETE FROM users WHERE id = %s", (user_id,))
 
 
 def count_users() -> int:

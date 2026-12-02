@@ -59,6 +59,12 @@
   }
   .hint code{background:#EFEDE4; padding:1px 5px; border-radius:2px; font-size:11.5px}
   .foot{margin-top:18px; text-align:center; font-size:11.5px; color:#9A9C93; letter-spacing:.04em}
+  .reg-only{display:none}
+  body.register .reg-only{display:block}
+  .switch{margin-top:16px; text-align:center; font-size:12.5px; color:var(--muted)}
+  .switch a{color:var(--green); text-decoration:none; margin-left:4px;
+    border-bottom:1px solid rgba(19,78,58,.35); cursor:pointer}
+  .switch a:hover{color:var(--green-soft)}
 </style>
 </head>
 <body>
@@ -72,8 +78,23 @@
   <label for="password">密码</label>
   <input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
 
+  <label for="display_name" class="reg-only">姓名（可选）</label>
+  <input id="display_name" class="reg-only" name="display_name" autocomplete="name" placeholder="用于后台展示，可留空">
+
+  <label for="grade" class="reg-only">年级</label>
+  <input id="grade" class="reg-only" name="grade" placeholder="例：2024 级">
+
+  <label for="class_name" class="reg-only">班级名称</label>
+  <input id="class_name" class="reg-only" name="class_name" placeholder="例：2024 级计算机 1 班">
+
+  <label for="password2" class="reg-only">确认密码</label>
+  <input id="password2" class="reg-only" name="password2" type="password" autocomplete="new-password" placeholder="请再次输入密码">
+
   <button id="submit" type="submit">登 录</button>
   <div class="err" id="err"></div>
+  <div class="switch">
+    <span id="switchText">还没有账号？</span><a id="switchLink">注册</a>
+  </div>
 
   <div class="hint">
     演示账号：<code>student</code> / <code>teacher</code> / <code>admin</code>，初始密码均为 <code>123456</code>。<br>
@@ -86,35 +107,89 @@
 const form = document.getElementById('form');
 const errBox = document.getElementById('err');
 const btn = document.getElementById('submit');
+const switchLink = document.getElementById('switchLink');
+const switchText = document.getElementById('switchText');
+const pwd2 = document.getElementById('password2');
+const displayName = document.getElementById('display_name');
+const className = document.getElementById('class_name');
+const grade = document.getElementById('grade');
+let mode = 'login';
+
+function setMode(next) {
+  mode = next;
+  const isRegister = mode === 'register';
+  document.body.classList.toggle('register', isRegister);
+  btn.textContent = isRegister ? '注 册' : '登 录';
+  switchText.textContent = isRegister ? '已有账号？' : '还没有账号？';
+  switchLink.textContent = isRegister ? '登录' : '注册';
+  pwd2.required = isRegister;
+  className.required = isRegister;
+  grade.required = isRegister;
+  displayName.value = '';
+  className.value = '';
+  grade.value = '';
+  pwd2.value = '';
+  errBox.textContent = '';
+}
+
+switchLink.addEventListener('click', (e) => {
+  e.preventDefault();
+  setMode(mode === 'login' ? 'register' : 'login');
+});
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   errBox.textContent = '';
+
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+
+  if (mode === 'register') {
+    if (password.length < 6) {
+      errBox.textContent = '密码至少 6 位';
+      return;
+    }
+    if (password !== pwd2.value) {
+      errBox.textContent = '两次输入的密码不一致';
+      return;
+    }
+    if (!className.value.trim()) {
+      errBox.textContent = '请填写班级名称';
+      return;
+    }
+    if (!grade.value.trim()) {
+      errBox.textContent = '请填写年级';
+      return;
+    }
+  }
+
   btn.disabled = true;
-  btn.textContent = '登录中…';
+  btn.textContent = mode === 'register' ? '注册中…' : '登录中…';
   try {
-    const resp = await fetch('/api/login', {
+    const url = mode === 'register' ? '/api/register' : '/api/login';
+    const payload = mode === 'register'
+      ? { username, password, display_name: displayName.value.trim(),
+          class_name: className.value.trim(), grade: grade.value.trim() }
+      : { username, password };
+    const resp = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: document.getElementById('username').value.trim(),
-        password: document.getElementById('password').value,
-      }),
+      body: JSON.stringify(payload),
     });
     const data = await resp.json();
     if (!resp.ok || !data.ok) {
-      errBox.textContent = data.error || '登录失败';
+      errBox.textContent = data.error || (mode === 'register' ? '注册失败' : '登录失败');
       btn.disabled = false;
-      btn.textContent = '登 录';
+      btn.textContent = mode === 'register' ? '注 册' : '登 录';
       return;
     }
     localStorage.setItem('a3_user', JSON.stringify(data.user));
     localStorage.setItem('a3_session', data.session_key || '');
-    location.href = data.user.role === 'admin' ? '/admin' : '/';
+    location.href = data.redirect || (data.user.role === 'admin' ? '/admin' : '/');
   } catch (err) {
     errBox.textContent = '网络错误：' + err.message;
     btn.disabled = false;
-    btn.textContent = '登 录';
+    btn.textContent = mode === 'register' ? '注 册' : '登 录';
   }
 });
 </script>

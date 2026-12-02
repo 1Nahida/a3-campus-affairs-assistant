@@ -70,10 +70,53 @@
     padding:6px 10px;font-size:13px;background:#FBF9F3;color:var(--ink);
     border:1px solid var(--line);border-radius:2px;font-family:var(--sans);
   }
+  .role-select{min-width:90px}
+  .filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+  .filter{position:relative;display:inline-flex;align-items:center}
+  .filter select{
+    appearance:none;-webkit-appearance:none;
+    padding:6px 28px 6px 10px;
+    font-size:13px;font-family:var(--sans);
+    color:var(--ink);background:#FBF9F3;
+    border:1px solid var(--line);border-radius:6px;
+    cursor:pointer;
+  }
+  .filter select:focus{outline:none;border-color:var(--green)}
+  .filter::after{
+    content:"";position:absolute;right:10px;top:50%;
+    margin-top:-2px;width:0;height:0;
+    border-left:4px solid transparent;
+    border-right:4px solid transparent;
+    border-top:5px solid var(--muted);
+    pointer-events:none;
+  }
+  .filter-count{font-size:12.5px;color:var(--muted)}
   .msg{margin-top:12px;font-size:13px;min-height:18px}
   .msg.ok{color:var(--green)}
   .msg.err{color:var(--red)}
   .msg.warn{color:var(--warm)}
+  .modal{
+    position:fixed;inset:0;z-index:80;
+    background:rgba(30,33,29,.38);
+    display:flex;align-items:center;justify-content:center;padding:20px;
+  }
+  .modal[hidden]{display:none}
+  .modal-card{
+    width:min(420px,100%);background:#FFFDF8;
+    border:1px solid var(--line);border-radius:4px;
+    padding:20px;box-shadow:0 24px 60px -24px rgba(0,0,0,.45);
+  }
+  .modal-card h3{margin:0 0 4px;font-family:var(--serif);font-size:18px;font-weight:600}
+  .modal-sub{font-size:12.5px;color:var(--muted);margin-bottom:14px}
+  .modal-card label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:10px}
+  .modal-card input{
+    display:block;width:100%;margin-top:4px;padding:8px 10px;
+    font:inherit;font-size:13.5px;color:var(--ink);
+    background:#FBF9F3;border:1px solid var(--line);border-radius:2px;outline:none;
+  }
+  .modal-card input:focus{border-color:var(--green)}
+  #um-err{min-height:16px}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 </style>
 </head>
 <body>
@@ -91,6 +134,7 @@
 
   <div class="tabs">
     <button class="tab on" data-tab="users">用户</button>
+    <button class="tab" data-tab="classes">班级</button>
     <button class="tab" data-tab="sessions">会话</button>
     <button class="tab" data-tab="questions">问题追踪</button>
     <button class="tab" data-tab="prechecks">预审记录</button>
@@ -98,6 +142,7 @@
   </div>
 
   <section id="panel-users"></section>
+  <section id="panel-classes" hidden></section>
   <section id="panel-sessions" hidden></section>
   <section id="panel-questions" hidden></section>
   <section id="panel-prechecks" hidden></section>
@@ -121,6 +166,21 @@
     <div id="docList"></div>
   </section>
 </main>
+
+<div class="modal" id="userModal" hidden>
+  <div class="modal-card">
+    <h3>编辑账号信息</h3>
+    <div class="modal-sub" id="um-sub"></div>
+    <label>姓名<input id="um-name" maxlength="64"></label>
+    <label>年级<input id="um-grade" maxlength="16" placeholder="例：2024 级"></label>
+    <label>班级<input id="um-class" maxlength="64" placeholder="例：计算机 1 班"></label>
+    <div class="msg err" id="um-err"></div>
+    <div class="modal-actions">
+      <button class="btn" id="um-cancel" type="button">取消</button>
+      <button class="btn primary" id="um-save" type="button">保存</button>
+    </div>
+  </div>
+</div>
 
 <script>
 const state = { user: null, docs: [] };
@@ -182,19 +242,135 @@ async function loadStats() {
   }
 }
 
+const ROLE_LABEL = { student: '学生', teacher: '老师', admin: '管理员' };
+const userFilter = { grade: '', className: '' };
+
+function userFilterBar(grades, classes, shown, total) {
+  const bar = el('div', { class: 'filters' });
+  function addSelect(value, options, placeholder, onPick) {
+    const wrap = el('div', { class: 'filter' });
+    const sel = el('select', { onchange: (e) => onPick(e.target.value) });
+    sel.appendChild(el('option', { value: '' }, placeholder));
+    for (const v of options) sel.appendChild(el('option', { value: v }, v));
+    sel.value = value;
+    wrap.appendChild(sel);
+    bar.appendChild(wrap);
+  }
+  addSelect(userFilter.grade, grades, '全部年级', (v) => { userFilter.grade = v; loadUsers(); });
+  addSelect(userFilter.className, classes, '全部班级', (v) => { userFilter.className = v; loadUsers(); });
+  bar.appendChild(el('span', { class: 'filter-count' }, `显示 ${shown} / ${total} 人`));
+  return bar;
+}
+
 async function loadUsers() {
   const data = await api('/api/admin/users');
-  const rows = data.users.map((u) => el('tr', {}, [
-    el('td', { class: 'mono' }, u.id),
-    el('td', {}, u.username),
-    el('td', {}, u.display_name || '—'),
-    el('td', {}, el('span', { class: 'tag ' + (u.role === 'admin' ? 'warm' : '') }, u.role)),
-    el('td', {}, u.is_active ? '正常' : '停用'),
-    el('td', { class: 'mono' }, fmtTime(u.last_login_at)),
-  ]));
-  document.getElementById('panel-users').innerHTML = '';
-  document.getElementById('panel-users').appendChild(table(
-    ['ID', '账号', '姓名', '角色', '状态', '最近登录'], rows));
+  const all = data.users || [];
+  const grades = [...new Set(all.map((u) => u.grade).filter(Boolean))].sort().reverse();
+  const classes = [...new Set(all.map((u) => u.class_name).filter(Boolean))].sort();
+  if (userFilter.grade && !grades.includes(userFilter.grade)) userFilter.grade = '';
+  if (userFilter.className && !classes.includes(userFilter.className)) userFilter.className = '';
+
+  const list = all.filter((u) =>
+    (!userFilter.grade || u.grade === userFilter.grade) &&
+    (!userFilter.className || u.class_name === userFilter.className));
+
+  const rows = list.map((u) => {
+    const isSelf = state.user && u.id === state.user.id;
+    const isAdmin = u.role === 'admin';
+    let actions;
+    if (isSelf) {
+      actions = el('span', {}, [
+        el('button', { class: 'btn', onclick: () => editUser(u) }, '编辑'),
+      ]);
+    } else {
+      const parts = [];
+      if (!isAdmin) {
+        const select = el('select', {
+          class: 'role-select',
+          onchange: (e) => changeUserRole(u.id, e.target.value, u.username, u.role, e.target),
+        }, ['student', 'teacher'].map(
+          (role) => el('option', { value: role }, ROLE_LABEL[role])));
+        select.value = u.role;
+        parts.push(select, ' ');
+      }
+      parts.push(el('button', { class: 'btn', onclick: () => editUser(u) }, '编辑'));
+      if (!isAdmin) {
+        parts.push(' ');
+        parts.push(el('button', {
+          class: 'btn danger',
+          onclick: () => removeUser(u.id, u.username),
+        }, '删除'));
+      }
+      actions = el('span', {}, parts);
+    }
+    return el('tr', {}, [
+      el('td', { class: 'mono' }, u.id),
+      el('td', {}, u.username),
+      el('td', {}, u.display_name || '—'),
+      el('td', {}, u.grade || '—'),
+      el('td', {}, u.class_name || '—'),
+      el('td', {}, el('span', { class: 'tag ' + (u.role === 'admin' ? 'warm' : '') }, u.role)),
+      el('td', {}, u.is_active ? '正常' : '停用'),
+      el('td', { class: 'mono' }, fmtTime(u.last_login_at)),
+      el('td', {}, actions),
+    ]);
+  });
+
+  const box = document.getElementById('panel-users');
+  box.innerHTML = '';
+  box.appendChild(userFilterBar(grades, classes, list.length, all.length));
+  box.appendChild(table(
+    ['ID', '账号', '姓名', '年级', '班级', '角色', '状态', '最近登录', '操作'], rows));
+}
+
+async function loadClasses() {
+  const data = await api('/api/admin/classes');
+  const rows = (data.classes || []).map((c) => {
+    const names = (c.members || []).map(
+      (m) => (m.display_name || m.username) + (m.role === 'teacher' ? '（老师）' : ''));
+    return el('tr', {}, [
+      el('td', {}, c.grade || '—'),
+      el('td', {}, c.class_name),
+      el('td', { class: 'mono' }, String(c.total)),
+      el('td', { class: 'mono' }, String(c.students)),
+      el('td', { class: 'mono' }, String(c.teachers)),
+      el('td', { title: names.join('、') }, names.join('、') || '—'),
+    ]);
+  });
+  const box = document.getElementById('panel-classes');
+  box.innerHTML = '';
+  if (!rows.length) {
+    box.appendChild(el('p', { class: 'muted' }, '暂无班级数据，学生注册后会自动归入所在班级。'));
+    return;
+  }
+  box.appendChild(table(['年级', '班级名称', '总人数', '学生', '老师', '成员'], rows));
+}
+
+async function changeUserRole(id, role, name, prevRole, selectEl) {
+  if (!confirm(`将用户「${name}」设为${ROLE_LABEL[role]}账号？`)) {
+    if (selectEl) selectEl.value = prevRole;
+    return;
+  }
+  const data = await api(`/api/admin/users/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role }),
+  });
+  if (!data.ok) {
+    alert(data.error || '修改失败');
+    if (selectEl) selectEl.value = prevRole;
+    return;
+  }
+  await loadUsers();
+  await loadStats();
+}
+
+async function removeUser(id, name) {
+  if (!confirm(`删除用户「${name}」？其会话、问题与预审记录会一并删除。`)) return;
+  const data = await api(`/api/admin/users/${id}`, { method: 'DELETE' });
+  if (!data.ok) { alert(data.error || '删除失败'); return; }
+  await loadUsers();
+  await loadStats();
 }
 
 async function loadSessions() {
@@ -322,11 +498,60 @@ document.querySelectorAll('.tab').forEach((tab) => {
     document.querySelectorAll('.tab').forEach((t) => t.classList.remove('on'));
     tab.classList.add('on');
     const name = tab.dataset.tab;
-    for (const p of ['users', 'sessions', 'questions', 'prechecks', 'kb']) {
+    for (const p of ['users', 'classes', 'sessions', 'questions', 'prechecks', 'kb']) {
       document.getElementById('panel-' + p).hidden = p !== name;
     }
     if (name === 'kb') loadDocs();
+    if (name === 'classes') loadClasses();
   });
+});
+
+let editingUser = null;
+
+function editUser(u) {
+  editingUser = u;
+  document.getElementById('um-sub').textContent = `账号：${u.username}（ID ${u.id}）`;
+  document.getElementById('um-name').value = u.display_name || '';
+  document.getElementById('um-grade').value = u.grade || '';
+  document.getElementById('um-class').value = u.class_name || '';
+  document.getElementById('um-err').textContent = '';
+  document.getElementById('userModal').hidden = false;
+  document.getElementById('um-name').focus();
+}
+
+function closeUserModal() {
+  document.getElementById('userModal').hidden = true;
+  editingUser = null;
+}
+
+async function saveUser() {
+  if (!editingUser) return;
+  const err = document.getElementById('um-err');
+  const name = document.getElementById('um-name').value.trim();
+  if (!name) { err.textContent = '姓名不能为空'; return; }
+  const data = await api(`/api/admin/users/${editingUser.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      display_name: name,
+      grade: document.getElementById('um-grade').value.trim(),
+      class_name: document.getElementById('um-class').value.trim(),
+    }),
+  });
+  if (!data.ok) { err.textContent = data.error || '保存失败'; return; }
+  closeUserModal();
+  await loadUsers();
+  await loadClasses();
+  await loadStats();
+}
+
+document.getElementById('um-cancel').addEventListener('click', closeUserModal);
+document.getElementById('um-save').addEventListener('click', saveUser);
+document.getElementById('userModal').addEventListener('click', (e) => {
+  if (e.target.id === 'userModal') closeUserModal();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !document.getElementById('userModal').hidden) closeUserModal();
 });
 
 document.getElementById('upload').addEventListener('click', upload);

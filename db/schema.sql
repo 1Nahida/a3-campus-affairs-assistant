@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS users (
   salt          VARCHAR(64)  NOT NULL COMMENT '每用户独立盐值',
   role          ENUM('admin','student','teacher') NOT NULL DEFAULT 'student',
   display_name  VARCHAR(64)  NOT NULL DEFAULT '',
+  class_name    VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '班级名称',
+  grade         VARCHAR(16)  NOT NULL DEFAULT '' COMMENT '年级',
   is_active     TINYINT(1)   NOT NULL DEFAULT 1,
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   last_login_at DATETIME     NULL COMMENT '最近登录时间',

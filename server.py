@@ -43,6 +43,13 @@ COOKIE_MAX_AGE = 7 * 24 * 3600
 
 app = FastAPI(title="A3 校园事务咨询")
 
+# 启动时把 knowledge_base/ 里已有的 Markdown 同步进数据库，
+# 否则后台「知识库」面板只显示上传记录，看不到内置的 8 份指南。
+try:
+    ingestion.sync_kb_dir()
+except Exception:  # noqa: BLE001 - 数据库未就绪时不阻断服务启动
+    pass
+
 # ---------------------------------------------------------------- 登录态
 
 
@@ -76,6 +83,14 @@ class LoginBody(BaseModel):
     password: str
 
 
+class RegisterBody(BaseModel):
+    username: str
+    password: str
+    display_name: str = ""
+    class_name: str = ""
+    grade: str = ""
+
+
 class AskBody(BaseModel):
     question: str
     session_key: str | None = None
@@ -84,6 +99,17 @@ class AskBody(BaseModel):
 
 class SelectModelBody(BaseModel):
     model: str
+
+
+class RenameSessionBody(BaseModel):
+    title: str
+
+
+class AdminUserBody(BaseModel):
+    role: str | None = None
+    display_name: str | None = None
+    grade: str | None = None
+    class_name: str | None = None
 
 
 # ---------------------------------------------------------------- 模型清单
@@ -243,6 +269,52 @@ def api_login(body: LoginBody) -> JSONResponse:
     return resp
 
 
+@app.post("/api/register")
+def api_register(body: RegisterBody) -> JSONResponse:
+    username = body.username.strip()
+    password = body.password
+    if not 3 <= len(username) <= 32:
+        return JSONResponse({"ok": False, "error": "账号长度需为 3-32 个字符"}, status_code=400)
+    if len(password) < 6:
+        return JSONResponse({"ok": False, "error": "密码至少 6 位"}, status_code=400)
+    class_name = (body.class_name or "").strip()
+    if not class_name:
+        return JSONResponse({"ok": False, "error": "请填写班级名称"}, status_code=400)
+    if len(class_name) > 64:
+        return JSONResponse({"ok": False, "error": "班级名称不能超过 64 个字符"}, status_code=400)
+    grade = (body.grade or "").strip()
+    if not grade:
+        return JSONResponse({"ok": False, "error": "请填写年级"}, status_code=400)
+    if len(grade) > 16:
+        return JSONResponse({"ok": False, "error": "年级不能超过 16 个字符"}, status_code=400)
+    try:
+        user_id = auth.create_user(
+            username, password, role="student",
+            display_name=body.display_name.strip()[:64],
+            class_name=class_name,
+            grade=grade,
+        )
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    except Exception as exc:  # noqa: BLE001 - 数据库异常转成前端可读错误
+        return JSONResponse({"ok": False, "error": f"注册失败：{exc}"}, status_code=500)
+
+    row = auth.get_user(user_id)
+    sess = memory.create_session(user_id, title="注册会话")
+    auth.log_action(user_id, "register")
+    resp = JSONResponse({
+        "ok": True,
+        "user": {"id": row["id"], "username": row["username"],
+                 "display_name": row["display_name"], "role": row["role"],
+                 "class_name": row["class_name"], "grade": row["grade"]},
+        "session_key": sess["session_key"],
+        "redirect": "/",
+    })
+    resp.set_cookie(COOKIE_NAME, sess["session_key"], max_age=COOKIE_MAX_AGE,
+                    httponly=True, samesite="lax")
+    return resp
+
+
 @app.post("/api/logout")
 def api_logout() -> JSONResponse:
     resp = JSONResponse({"ok": True})
@@ -255,6 +327,8 @@ def api_me(user: dict = Depends(require_user)) -> dict:
     return {"ok": True, "user": {
         "id": user["id"], "username": user["username"],
         "display_name": user["display_name"], "role": user["role"],
+        "class_name": user.get("class_name", ""),
+        "grade": user.get("grade", ""),
     }}
 
 
@@ -321,6 +395,8 @@ async def api_ask(body: AskBody, user: dict = Depends(require_user)) -> dict:
         return {"ok": False, "error": "问题不能为空"}
 
     sess = memory.get_or_create_session(user["id"], body.session_key, title=question[:40])
+    if not sess.get("title") or sess["title"] in ("登录会话", "注册会话"):
+        memory.set_title(sess["id"], question[:40])
     memory.add_message(sess["id"], "user", question)
 
     # 跨会话记忆：识别「上次那个问题」
@@ -366,6 +442,40 @@ async def api_ask(body: AskBody, user: dict = Depends(require_user)) -> dict:
         "model": (body.model or get_config().llm.model),
         "session_key": sess["session_key"],
     }
+
+
+# ---------------------------------------------------------------- 会话管理
+
+
+@app.get("/api/sessions")
+def api_sessions(user: dict = Depends(require_user)) -> dict:
+    return {"ok": True, "sessions": memory.list_user_sessions(user["id"])}
+
+
+@app.get("/api/sessions/{session_key}/messages")
+def api_session_messages(session_key: str, user: dict = Depends(require_user)) -> dict:
+    msgs = memory.get_session_messages(user["id"], session_key)
+    if msgs is None:
+        return {"ok": False, "error": "会话不存在"}
+    return {"ok": True, "messages": msgs}
+
+
+@app.patch("/api/sessions/{session_key}")
+def api_rename_session(session_key: str, body: RenameSessionBody,
+                       user: dict = Depends(require_user)) -> dict:
+    title = body.title.strip()[:60]
+    if not title:
+        return {"ok": False, "error": "标题不能为空"}
+    if not memory.rename_session(user["id"], session_key, title):
+        return {"ok": False, "error": "会话不存在"}
+    return {"ok": True, "title": title}
+
+
+@app.delete("/api/sessions/{session_key}")
+def api_delete_session(session_key: str, user: dict = Depends(require_user)) -> dict:
+    if not memory.delete_session(user["id"], session_key):
+        return {"ok": False, "error": "会话不存在"}
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- 模型切换
@@ -430,10 +540,90 @@ def admin_stats(user: dict = Depends(require_admin)) -> dict:
 @app.get("/api/admin/users")
 def admin_users(user: dict = Depends(require_admin)) -> dict:
     rows = db.query(
-        "SELECT id, username, display_name, role, is_active, created_at, last_login_at "
+        "SELECT id, username, display_name, class_name, grade, role, is_active, created_at, last_login_at "
         "FROM users ORDER BY id"
     )
     return {"ok": True, "users": rows}
+
+
+@app.get("/api/admin/classes")
+def admin_classes(user: dict = Depends(require_admin)) -> dict:
+    rows = db.query(
+        "SELECT grade, class_name, COUNT(*) AS total, "
+        "SUM(role = 'student') AS students, SUM(role = 'teacher') AS teachers "
+        "FROM users WHERE class_name <> '' GROUP BY grade, class_name "
+        "ORDER BY grade DESC, class_name"
+    )
+    members = db.query(
+        "SELECT grade, class_name, display_name, username, role FROM users "
+        "WHERE class_name <> '' ORDER BY grade DESC, class_name, id"
+    )
+    by_class: dict[tuple, list] = {}
+    for m in members:
+        by_class.setdefault((m["grade"], m["class_name"]), []).append(m)
+    for row in rows:
+        row["members"] = by_class.get((row["grade"], row["class_name"]), [])
+    return {"ok": True, "classes": rows}
+
+
+@app.patch("/api/admin/users/{user_id}")
+def admin_update_user(user_id: int, body: AdminUserBody,
+                      user: dict = Depends(require_admin)) -> dict:
+    target = auth.get_user(user_id)
+    if not target:
+        return {"ok": False, "error": "用户不存在"}
+
+    fields: dict = {}
+    if body.display_name is not None:
+        name = body.display_name.strip()[:64]
+        if not name:
+            return {"ok": False, "error": "姓名不能为空"}
+        fields["display_name"] = name
+    if body.grade is not None:
+        grade = body.grade.strip()
+        if len(grade) > 16:
+            return {"ok": False, "error": "年级不能超过 16 个字符"}
+        fields["grade"] = grade
+    if body.class_name is not None:
+        class_name = body.class_name.strip()
+        if len(class_name) > 64:
+            return {"ok": False, "error": "班级名称不能超过 64 个字符"}
+        fields["class_name"] = class_name
+    if body.role is not None:
+        role = body.role.strip()
+        if role not in ("student", "teacher"):
+            return {"ok": False, "error": "角色只能是 student 或 teacher"}
+        if user_id == user["id"]:
+            return {"ok": False, "error": "不能修改当前登录账号的角色"}
+        if target["role"] == "admin":
+            return {"ok": False, "error": "不能修改管理员账号的角色"}
+        fields["role"] = role
+    if not fields:
+        return {"ok": False, "error": "没有需要修改的内容"}
+
+    auth.update_user(user_id, fields)
+    auth.log_action(user["id"], "update_user",
+                    f"{target['username']}#{user_id} " + ", ".join(f"{k}={v}" for k, v in fields.items()))
+    row = auth.get_user(user_id)
+    return {"ok": True, "user": {
+        "id": row["id"], "username": row["username"],
+        "display_name": row["display_name"], "class_name": row["class_name"],
+        "grade": row["grade"], "role": row["role"],
+    }}
+
+
+@app.delete("/api/admin/users/{user_id}")
+def admin_delete_user(user_id: int, user: dict = Depends(require_admin)) -> dict:
+    if user_id == user["id"]:
+        return {"ok": False, "error": "不能删除当前登录账号"}
+    target = auth.get_user(user_id)
+    if not target:
+        return {"ok": False, "error": "用户不存在"}
+    if target["role"] == "admin":
+        return {"ok": False, "error": "不能删除管理员账号"}
+    auth.delete_user(user_id)
+    auth.log_action(user["id"], "delete_user", f"{target['username']}#{user_id}")
+    return {"ok": True}
 
 
 @app.get("/api/admin/sessions")

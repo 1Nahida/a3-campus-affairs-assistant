@@ -70,6 +70,48 @@ def list_sessions(user_id: int | None = None, limit: int = 50) -> list[dict]:
     )
 
 
+def list_user_sessions(user_id: int, limit: int = 100) -> list[dict]:
+    """当前用户的会话列表，只保留有消息的会话。"""
+    return db.query(
+        "SELECT s.session_key, s.title, s.created_at, s.last_active_at, COUNT(m.id) AS msg_count "
+        "FROM sessions s LEFT JOIN messages m ON m.session_id = s.id "
+        "WHERE s.user_id = %s GROUP BY s.id HAVING msg_count > 0 "
+        "ORDER BY s.last_active_at DESC LIMIT %s",
+        (user_id, limit),
+    )
+
+
+def get_session_messages(user_id: int, session_key: str) -> list[dict] | None:
+    sess = get_session_by_key(session_key)
+    if not sess or sess["user_id"] != user_id:
+        return None
+    return db.query(
+        "SELECT role, content, meta, created_at FROM messages "
+        "WHERE session_id = %s ORDER BY id",
+        (sess["id"],),
+    )
+
+
+def set_title(session_id: int, title: str) -> None:
+    db.execute("UPDATE sessions SET title = %s WHERE id = %s", ((title or "")[:128], session_id))
+
+
+def rename_session(user_id: int, session_key: str, title: str) -> bool:
+    sess = get_session_by_key(session_key)
+    if not sess or sess["user_id"] != user_id:
+        return False
+    set_title(sess["id"], title)
+    return True
+
+
+def delete_session(user_id: int, session_key: str) -> bool:
+    sess = get_session_by_key(session_key)
+    if not sess or sess["user_id"] != user_id:
+        return False
+    db.execute("DELETE FROM sessions WHERE id = %s", (sess["id"],))
+    return True
+
+
 # ----------------------------------------------------------------- 消息
 
 def add_message(session_id: int, role: str, content: str, meta: dict | None = None) -> int:

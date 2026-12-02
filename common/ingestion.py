@@ -279,6 +279,46 @@ def _write_rag_copy(doc_id: int, title: str, text: str) -> str:
         return ""
 
 
+def sync_kb_dir() -> dict:
+    """把 knowledge_base/ 下已有 Markdown 同步进数据库，供后台知识库面板展示。
+
+    只补库里没有的内容（按整篇 sha256 去重），不回写 rag 副本，
+    避免内置文件被复制成 up_*.md。同步失败不影响服务启动。
+    """
+    stats = {"added": 0, "skipped": 0, "failed": 0}
+    if not KB_DIR.is_dir():
+        return stats
+    for path in sorted(KB_DIR.glob("*.md")):
+        if not path.is_file():
+            continue
+        try:
+            text = clean_text(path.read_text(encoding="utf-8", errors="replace"))
+            chunks = chunk_text(text) if text else []
+            if not text or not chunks:
+                stats["skipped"] += 1
+                continue
+            content_hash = text_hash(text)
+            if db.query_one(
+                "SELECT id FROM kb_docs WHERE content_hash = %s", (content_hash,)
+            ):
+                stats["skipped"] += 1
+                continue
+            title = extract_title(path.name, text)
+            doc_id = db.execute(
+                "INSERT INTO kb_docs (filename, title, content_hash, chars, chunks, rag_file) "
+                "VALUES (%s,%s,%s,%s,%s,%s)",
+                (path.name, title, content_hash, len(text), len(chunks), path.name),
+            )
+            db.execute_many(
+                "INSERT INTO kb_chunks (doc_id, idx, content, page) VALUES (%s,%s,%s,%s)",
+                [(doc_id, i, c, None) for i, c in enumerate(chunks)],
+            )
+            stats["added"] += 1
+        except Exception:  # noqa: BLE001 - 单个文件失败不影响其余同步
+            stats["failed"] += 1
+    return stats
+
+
 def list_docs(limit: int = 100, status: str | None = None) -> list[dict]:
     if status:
         return db.query(
