@@ -9,8 +9,8 @@
 4. 缺少 Key 等致命问题不在导入时抛出，由 validate() 统一报告，
    便于 env_check.py 一次性列全所有问题。
 
-模型方案：默认本地 Ollama（qwen3.5:9b），备用 DeepSeek（deepseek-chat），
-两者都走 OpenAI 兼容协议。
+模型方案：默认云端百炼（qwen4-max），可切 DeepSeek（deepseek-chat），
+两者都走 OpenAI 兼容协议；不依赖本机安装任何模型服务，下载即可用。
 """
 
 from __future__ import annotations
@@ -31,30 +31,23 @@ DEFAULT_APP_NAME = "A3校园事务咨询助手"
 DEFAULT_APP_HOST = "127.0.0.1"
 DEFAULT_APP_PORT = 7860
 
-DEFAULT_LLM_PROVIDER = "ollama"
-DEFAULT_LLM_API_BASE = "http://127.0.0.1:11434/v1"
-DEFAULT_LLM_MODEL = "qwen3.5:9b"
+DEFAULT_LLM_PROVIDER = "dashscope"
+DEFAULT_LLM_API_BASE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+DEFAULT_LLM_MODEL = "qwen4-max"
 DEFAULT_TEMPERATURE = 0.3
 DEFAULT_MAX_TOKENS = 1024
 
-DEFAULT_EMBEDDING_PROVIDER = "ollama"
-DEFAULT_EMBEDDING_API_BASE = "http://127.0.0.1:11434"
-DEFAULT_EMBEDDING_MODEL = "bge-m3"
+DEFAULT_EMBEDDING_PROVIDER = ""
+DEFAULT_EMBEDDING_API_BASE = ""
+DEFAULT_EMBEDDING_MODEL = ""
 
 DEFAULT_MOCK_BASE_URL = "http://127.0.0.1:8103"
 
 # 支持的生成模型服务商；新增服务商时在这里登记并补一条预设。
-SUPPORTED_LLM_PROVIDERS: tuple[str, ...] = ("ollama", "deepseek", "dashscope")
+SUPPORTED_LLM_PROVIDERS: tuple[str, ...] = ("deepseek", "dashscope")
 
 # 每个服务商的默认地址、模型名、Key 环境变量名，以及是否必须提供 Key。
-# 本地 Ollama 不校验 Key，key_required 为 False。
 _PROVIDER_PRESETS: dict[str, dict[str, object]] = {
-    "ollama": {
-        "api_base": DEFAULT_LLM_API_BASE,
-        "model": DEFAULT_LLM_MODEL,
-        "key_env": "OLLAMA_API_KEY",
-        "key_required": False,
-    },
     "deepseek": {
         "api_base": "https://api.deepseek.com",
         "model": "deepseek-chat",
@@ -146,10 +139,10 @@ class LLMConfig:
 
 @dataclass(frozen=True)
 class EmbeddingConfig:
-    """向量模型配置（Ollama + bge-m3）。
+    """向量模型配置（预留）。
 
-    本期只预留配置，不调用、不安装向量库；
-    enabled 为 False 时不检查 Key 与连通性。
+    本期检索走关键词与 TF 余弦，不启用向量库；
+    enabled 为 False 时不检查任何字段。将来接入时在 .env 填四项即可。
     """
 
     provider: str
@@ -205,10 +198,10 @@ class AppConfig:
             problems.append(f"LLM_MAX_TOKENS 应为正整数，当前值：{self.llm.max_tokens}")
 
         if self.embedding.enabled:
-            if self.embedding.provider != "ollama":
-                problems.append(
-                    f"EMBEDDING_PROVIDER 目前只支持 ollama，当前值：{self.embedding.provider!r}"
-                )
+            if not self.embedding.provider:
+                problems.append("EMBEDDING_PROVIDER 不能为空（启用向量检索时必填）")
+            if not self.embedding.api_base:
+                problems.append("EMBEDDING_API_BASE 不能为空（启用向量检索时必填）")
             if not self.embedding.model:
                 problems.append("EMBEDDING_MODEL 不能为空")
 
@@ -266,7 +259,7 @@ def load_config() -> AppConfig:
         provider=_env("EMBEDDING_PROVIDER", DEFAULT_EMBEDDING_PROVIDER),
         api_base=_env("EMBEDDING_API_BASE", DEFAULT_EMBEDDING_API_BASE),
         model=_env("EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL),
-        api_key=_env("OLLAMA_API_KEY"),
+        api_key=_env("EMBEDDING_API_KEY"),
         enabled=_env_bool("EMBEDDING_ENABLED", False),
     )
     return AppConfig(

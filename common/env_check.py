@@ -204,7 +204,8 @@ def check_env_file() -> CheckResult:
         "D1",
         ".env 文件",
         WARN,
-        "未找到 .env，将使用默认配置（ollama / qwen3.5:9b），如需云端模型请复制 .env.example",
+        "未找到 .env，将使用默认配置（dashscope / qwen4-max），未填 Key 时无法调用；"
+        "请复制 .env.example 为 .env 并填入 Key",
     )
 
 

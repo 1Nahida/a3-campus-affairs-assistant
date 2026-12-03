@@ -14,14 +14,15 @@
 - **后台管理**：用户、会话、问题追踪、预审记录、知识库五个面板，数据存 MySQL。
 - **跨会话记忆**：今天没答上的问题会被登记，第二天问「昨天那个问题有答案了吗」能直接说清是哪一题。
 - **文件上传入库**：支持 PDF / Markdown / TXT / DOCX，自动清洗、按内容去重、分块入库，入库后立即可被问答检索到。
-- **模型切换**：页面右上角按「本地 Ollama / 云端」分组切换；本地列出已安装的对话模型（向量模型会被过滤掉），云端支持阿里云百炼 `qwen4-max` 与 DeepSeek `deepseek-chat`。
+- **模型切换**：页面右上角按「云端」分组切换，支持阿里云百炼 `qwen4-max` 与 DeepSeek `deepseek-chat`；没配 Key 的会标注「未配 Key」。
 
 ## 环境要求
 
 - Python 3.11（最低 3.10）
-- 默认使用本机 Ollama（`qwen3.5:9b`），无需联网与 API Key
-- 可选：阿里云百炼 `qwen4-max`（`DASHSCOPE_API_KEY`）或 DeepSeek `deepseek-chat`（`DEEPSEEK_API_KEY`），在 `.env` 中配置 Key 后即可在页面切换
+- **一个云端模型的 API Key**：阿里云百炼 `qwen4-max`（`DASHSCOPE_API_KEY`）或 DeepSeek `deepseek-chat`（`DEEPSEEK_API_KEY`），二选一即可
 - **MySQL 8.0**（登录、会话、问题追踪、知识库分块都存在这里）
+
+> 不需要在本机安装任何模型服务，配好 Key 就能跑。
 
 ## 快速启动
 
@@ -30,7 +31,7 @@
 pip install -r requirements.txt
 ```
 
-### 2. 配置环境变量（可选）
+### 2. 配置环境变量
 
 Windows 命令提示符：
 ```bat
@@ -38,43 +39,28 @@ copy .env.example .env
 ```
 PowerShell 用 `Copy-Item .env.example .env`，macOS/Linux 用 `cp .env.example .env`。
 
-不配置也能跑：默认连接本机 Ollama。若要改用云端模型：
+然后在 `.env` 里填 Key（二选一）：
 
 ```env
 # 阿里云百炼（有免费额度时优先用这个）
 LLM_PROVIDER=dashscope
+LLM_API_BASE=https://dashscope.aliyuncs.com/compatible-mode/v1
 LLM_MODEL=qwen4-max
 DASHSCOPE_API_KEY=你的Key
 
 # 或 DeepSeek
 LLM_PROVIDER=deepseek
+LLM_API_BASE=https://api.deepseek.com
 LLM_MODEL=deepseek-chat
 DEEPSEEK_API_KEY=你的Key
 ```
 
-配了 Key 之后，页面右上角的模型下拉会多出「云端」一组，随时切回来也行。
+两家的 Key 都填上也可以：页面右上角的模型下拉会同时列出两个模型，随时切换。
 （`.env` 已被 `.gitignore` 忽略，不会提交。）
-
-### 3. 确认本机 Ollama 与模型
-
-```bash
-ollama list
-```
-应能看到 `qwen3.5:9b`。没有的话先拉取：
-```bash
-ollama pull qwen3.5:9b
-```
-
-Ollama 安装后通常常驻后台，一般不用手动启动。
-确实需要手动启动时，请**另开一个终端**执行——`ollama serve` 会占住当前窗口：
-
-```bash
-ollama serve
-```
 
 > 知识库无需预先建索引：`rag/` 在启动时直接读取 `knowledge_base/*.md`。
 
-### 4. 初始化数据库（首次运行）
+### 3. 初始化数据库（首次运行）
 
 Web 版需要 MySQL。建库建表与预置账号：
 
@@ -123,7 +109,7 @@ python -m uvicorn server:app --host 127.0.0.1 --port 7861
 
 - **管理员**（`admin`）登录后进入后台：用户、会话、问题追踪、预审记录、知识库五个面板；顶部「信息查询」可切回问答页。
 - **学生 / 老师**（`student` / `teacher`）登录后直接进信息查询；在地址栏手动访问 `/admin` 会被挡回首页。
-- 问答页右上角可以**切换模型**：下拉按「本地 Ollama / 云端」分组，本地是已安装的对话模型（`bge-m3` 这类向量模型不会出现），云端是 `qwen4-max` 和 `deepseek-chat`，没配 Key 的会标注「未配 Key」。左侧问答，右侧把这次涉及的事项列成一张「办事条」：编号、负责部门、办理窗口、承诺时限、版本状态，遇到已废止的旧版会盖红章。
+- 问答页右上角可以**切换模型**：下拉列出 `qwen4-max`（百炼）与 `deepseek-chat`（DeepSeek），没配 Key 的会标注「未配 Key」。左侧问答，右侧把这次涉及的事项列成一张「办事条」：编号、负责部门、办理窗口、承诺时限、版本状态，遇到已废止的旧版会盖红章。
 - 后台「知识库」面板可以**上传资料**：PDF / Markdown / TXT / DOCX，系统会清洗乱码、按整篇内容去重、分块入库，并同步一份到 `knowledge_base/`，上传完立刻可以被问答检索到。
 - 问「我昨天那个问题有答案了吗」时，系统会查问题追踪表，直接列出之前没查到答案的问题，不再让模型现场编一段。
 
@@ -183,7 +169,7 @@ a3-campus-affairs-assistant/
 
 ## 已知限制
 
-- 本地模型 `qwen3.5:9b` 是 thinking 模型，单题约 15~60 秒，temperature 波动会让个别题目的措辞偶发越界（评测曾有 1 题因表述偶然命中禁止词失败，重跑即通过）。
+- 云端模型单题约 1.5~8 秒；temperature 波动会让个别题目的措辞偶发越界（评测曾有 1 题因表述偶然命中禁止词失败，重跑即通过）。
 - 材料预审为演示接口，不落真实单号，不代表学校受理。
 - 未接入 Mock 服务的 HTTP 调用，当前直接读 `data/`；后续可切换到 8103 Mock。
 - 「昨天那个问题」按关键词识别（含「昨天 / 上次 / 那个问题 / 有答案了」等说法），不是通用语义理解；没识别到就走正常问答。

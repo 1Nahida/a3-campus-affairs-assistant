@@ -115,49 +115,17 @@ class AdminUserBody(BaseModel):
 # ---------------------------------------------------------------- 模型清单
 
 
-def ollama_models() -> list[str]:
-    """读本机 Ollama 已安装模型；服务不可用时返回空表，前端会提示。"""
-    import httpx
-
-    base = str(_PROVIDER_PRESETS["ollama"]["api_base"]).rstrip("/")
-    if base.endswith("/v1"):
-        base = base[: -len("/v1")]
-    try:
-        resp = httpx.get(f"{base}/api/tags", timeout=3.0)
-        resp.raise_for_status()
-        return [m.get("name", "") for m in resp.json().get("models", []) if m.get("name")]
-    except Exception:  # noqa: BLE001 - 列不出来就退回配置值
-        return []
-
-
 # 可以在界面上切换的云端模型（provider, model, Key 环境变量名）
 CLOUD_MODELS: tuple[dict[str, str], ...] = (
     {"provider": "dashscope", "model": "qwen4-max", "key_env": "DASHSCOPE_API_KEY"},
     {"provider": "deepseek", "model": "deepseek-chat", "key_env": "DEEPSEEK_API_KEY"},
 )
 
-# Ollama 里的向量模型，不能用于对话，列表里要挡掉
-_EMBEDDING_TAGS: tuple[str, ...] = ("bge", "embed")
-
-
-def _is_chat_model(name: str) -> bool:
-    low = name.lower()
-    return not any(tag in low for tag in _EMBEDDING_TAGS)
-
 
 def available_models() -> dict:
-    """按「本地 / 云端」分组返回可切换模型，id 形如 provider|model。"""
+    """返回可切换的云端模型，id 形如 provider|model。"""
     cfg = get_config()
     groups: list[dict] = []
-
-    local = [m for m in ollama_models() if _is_chat_model(m)]
-    if local:
-        groups.append(
-            {
-                "name": "本地 Ollama",
-                "items": [{"id": f"ollama|{m}", "label": m, "ready": True} for m in local],
-            }
-        )
 
     cloud = []
     for item in CLOUD_MODELS:

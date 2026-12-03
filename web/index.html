@@ -389,7 +389,7 @@
   async function loadSessions() {
     let list = [];
     try {
-      const resp = await fetch("/api/sessions");
+      const resp = await fetch("/api/sessions?t=" + Date.now(), { cache: "no-store" });
       const data = await resp.json();
       list = data.sessions || [];
     } catch (err) {
@@ -498,8 +498,9 @@
       alert("删除失败：" + err.message);
       return;
     }
+    // 先刷新列表，再决定是否清空对话区，避免"删掉了但列表还挂着"
+    await loadSessions();
     if (currentKey === item.session_key) newChat();
-    else await loadSessions();
   }
 
   menu.addEventListener("click", ev => {

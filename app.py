@@ -86,8 +86,8 @@ def _preflight(cfg: AppConfig) -> None:
     global _ENV_HINT_SHOWN
     if not (BASE_DIR / ".env").is_file() and not _ENV_HINT_SHOWN:
         print(
-            "[提示] 未找到 .env，正在使用默认配置（ollama / qwen3.5:9b）。"
-            "如需固定模型：cp .env.example .env",
+            "[提示] 未找到 .env，正在使用默认配置（dashscope / qwen4-max）。"
+            "未填 Key 时无法调用；请复制 .env.example 为 .env 并填入 Key。",
             file=sys.stderr,
         )
         _ENV_HINT_SHOWN = True
