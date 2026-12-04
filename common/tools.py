@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import difflib
 import itertools
 import json
@@ -31,6 +32,22 @@ LOG_DIR = BASE_DIR / "logs"
 
 _SUMMARY_LIMIT = 300
 _COUNTER = itertools.count(1)
+
+# 当前提问的用户（Web 会话里由 server 设置）。
+# 预审单号要落库到 prechecks 供后台「预审记录」面板查看，
+# 工具本身不认用户，靠这个上下文知道该记到谁名下；CLI 下为空则不落库。
+_CURRENT_USER_ID: contextvars.ContextVar[int | None] = contextvars.ContextVar(
+    "a3_current_user_id", default=None
+)
+
+
+def set_current_user(user_id: int | None):
+    """在 Web 请求里标记当前用户，返回 token 供 reset 使用。"""
+    return _CURRENT_USER_ID.set(user_id)
+
+
+def reset_current_user(token) -> None:
+    _CURRENT_USER_ID.reset(token)
 
 
 
@@ -420,6 +437,23 @@ def _split_materials(materials: str) -> list[str]:
     return [part.strip() for part in _MATERIAL_SPLIT_RE.split(materials or "") if part.strip()]
 
 
+def _persist_precheck(pre_id: str, item_id: str, materials: list[str]) -> None:
+    """Web 会话下把预审单落库，供后台「预审记录」面板查看。
+
+    CLI / 离线评测没有用户上下文，直接跳过；落库失败不影响预审本身，
+    工具是「生成预审单」而不是「记账」，不能因为写库挂了就报提交失败。
+    """
+    user_id = _CURRENT_USER_ID.get()
+    if not user_id:
+        return
+    try:
+        from . import memory
+
+        memory.add_precheck(user_id, pre_id, item_id, "", materials)
+    except Exception:  # noqa: BLE001 - 已存在（唯一键冲突）或库不可用都忽略
+        pass
+
+
 def submit_pre_review(item_id: str, materials: str) -> dict[str, Any]:
     """提交材料预审；同事项同日重复提交返回原单号。"""
     normalized = _normalize_item_id(item_id)
@@ -463,6 +497,7 @@ def submit_pre_review(item_id: str, materials: str) -> dict[str, Any]:
         today = date.today().isoformat()
         key = (normalized, today)
         if key in _PRE_REVIEWS:
+            _persist_precheck(_PRE_REVIEWS[key], normalized, material_list)
             return {
                 "ok": True,
                 "duplicate": True,
@@ -477,6 +512,7 @@ def submit_pre_review(item_id: str, materials: str) -> dict[str, Any]:
 
         pre_id = f"PRE-{today.replace('-', '')}-{next(_COUNTER):04d}"
         _PRE_REVIEWS[key] = pre_id
+        _persist_precheck(pre_id, normalized, material_list)
         return {
             "ok": True,
             "duplicate": False,

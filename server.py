@@ -32,6 +32,7 @@ from pydantic import BaseModel
 
 from app import answer
 from common import auth, datastore, db, ingestion, memory
+from common import tools as agent_tools
 from common.config import _PROVIDER_PRESETS, get_config
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -312,6 +313,23 @@ _RECALL_HINTS = ("昨天那个问题", "上次那个问题", "之前那个问题
 _NOT_FOUND_HINTS = ("未查到", "查不到", "无法确认", "没有找到", "无相关")
 
 
+def _is_unanswered(answer: str) -> bool:
+    """判断这次回答是否属于「没答上」，用来登记待追踪问题。
+
+    只看开头：整段回答里出现「未查到」不代表没答上——比如
+    「15 号窗口办理，材料是……；收费标准未查到」这种是答上了、只缺一项。
+    若拿整段做包含匹配，这类问题会被误登记成待办，污染「昨天那个问题」召回。
+    """
+    body = (answer or "").strip()
+    if not body:
+        return True
+    head = body[:60]
+    if any(hint in head for hint in _NOT_FOUND_HINTS):
+        return True
+    # 整段很短又带「未查到」，说明确实没给出可用信息
+    return len(body) <= 80 and any(hint in body for hint in _NOT_FOUND_HINTS)
+
+
 def _detect_item(question: str) -> dict | None:
     matched = _ITEM_RE.search(question)
     if matched:
@@ -385,7 +403,12 @@ async def api_ask(body: AskBody, user: dict = Depends(require_user)) -> dict:
         return {"ok": False, "error": str(exc), "session_key": sess["session_key"]}
 
     try:
-        result = await answer(question, config=cfg_for_call)
+        # 让工具知道这轮是谁在问：预审单要记到该用户名下，后台「预审记录」才能看到
+        token = agent_tools.set_current_user(user["id"])
+        try:
+            result = await answer(question, config=cfg_for_call)
+        finally:
+            agent_tools.reset_current_user(token)
     except Exception as exc:  # noqa: BLE001 - 统一转成前端可读的错误
         msg = f"{type(exc).__name__}: {exc}"
         memory.add_message(sess["id"], "assistant", msg, {"error": True})
@@ -396,7 +419,7 @@ async def api_ask(body: AskBody, user: dict = Depends(require_user)) -> dict:
     memory.add_message(sess["id"], "assistant", result.answer, meta)
 
     # 没答上的登记成待追踪问题，供「昨天那个问题」召回
-    if any(hint in result.answer for hint in _NOT_FOUND_HINTS):
+    if _is_unanswered(result.answer):
         memory.register_question(user["id"], question, sess["id"], note="回答中未查到")
 
     return {

@@ -12,10 +12,17 @@ from __future__ import annotations
 
 import os
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any, Iterable, Sequence
 
 import pymysql
+from dotenv import load_dotenv
 from pymysql.cursors import DictCursor
+
+# 自己加载 .env：下面的 DB_* 在模块导入时就读定了，若依赖调用方先 import
+# common.config 来触发 load_dotenv，换个入口（自检脚本、离线用例）就会
+# 静默退回默认密码，并报一个误导性的 Access denied。
+load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
 
 DB_HOST = os.environ.get("DB_HOST", "127.0.0.1")
 DB_PORT = int(os.environ.get("DB_PORT", "3306"))

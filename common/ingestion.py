@@ -152,15 +152,47 @@ def slugify(text: str) -> str:
     return t.strip("_")[:40] or "unknown"
 
 
+_FRONTMATTER_RE = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
+_FM_TITLE_RE = re.compile(r"^title[ \t]*:[ \t]*(.+)$", re.M)
+
+
+def split_frontmatter(text: str) -> tuple[str, str]:
+    """拆出 YAML frontmatter，返回 (frontmatter 里的 title, 正文)。
+
+    带 frontmatter 的 Markdown 首行是 `---`，不拆的话标题会被解析成「---」，
+    正文里也会残留 `title:` / `dept:` 这类元数据，污染检索分块。
+    """
+    raw = text or ""
+    matched = _FRONTMATTER_RE.match(raw)
+    if not matched:
+        return "", raw
+    block = matched.group(1)
+    body = raw[matched.end():]
+    title_hit = _FM_TITLE_RE.search(block)
+    title = title_hit.group(1).strip().strip("\"'").strip() if title_hit else ""
+    return title, body
+
+
 def extract_title(filename: str, text: str) -> str:
-    """优先取首个 Markdown 标题或首行，回退文件名。"""
-    for line in (text or "").split("\n"):
+    """优先取 frontmatter title、Markdown 标题，回退首行，再回退文件名。"""
+    fm_title, body = split_frontmatter(text)
+    if 2 <= len(fm_title) <= 80:
+        return fm_title
+
+    for line in (body or "").split("\n"):
         line = line.strip()
         if not line:
             continue
-        heading = re.sub(r"^#{1,6}\s*", "", line).strip()
-        if 2 <= len(heading) <= 80:
-            return heading
+        if line.startswith("#"):
+            heading = re.sub(r"^#{1,6}\s*", "", line).strip()
+            if 2 <= len(heading) <= 80:
+                return heading
+            continue
+        # 非标题行只有「看起来像标题」时才采用：排除分隔线、引用、列表、表格
+        if line.startswith((">", "|", "-", "*", "+", "```", "---")):
+            break
+        if 2 <= len(line) <= 80:
+            return line
         break
     return Path(filename).stem
 
@@ -190,6 +222,9 @@ def ingest_file(file_path: str | Path, filename: str | None = None,
         result.elapsed_sec = time.time() - t0
         return result
 
+    # frontmatter 只用来取标题，正文里不该带着 title/version 这些元数据去分块
+    fm_title, full_text = split_frontmatter(full_text)
+
     if not clean_text(full_text):
         result.status = "error"
         result.message = "解析后没有有效文本（可能是扫描件或空白文档）"
@@ -216,7 +251,7 @@ def ingest_file(file_path: str | Path, filename: str | None = None,
         result.elapsed_sec = time.time() - t0
         return result
 
-    result.title = extract_title(name, full_text)
+    result.title = fm_title if 2 <= len(fm_title) <= 80 else extract_title(name, full_text)
 
     # 同名旧文档归档，避免同一份指南出现两个「现行」版本
     older = db.query(
@@ -298,6 +333,11 @@ def sync_kb_dir() -> dict:
                 stats["skipped"] += 1
                 continue
             content_hash = text_hash(text)
+            # 已经登记过 rag_file 的说明是上传生成的副本，不能再当成新文档入库，
+            # 否则每次重启都会多出一份重复记录（副本带「# 标题」前缀，哈希对不上）
+            if db.query_one("SELECT id FROM kb_docs WHERE rag_file = %s", (path.name,)):
+                stats["skipped"] += 1
+                continue
             if db.query_one(
                 "SELECT id FROM kb_docs WHERE content_hash = %s", (content_hash,)
             ):
